@@ -74,7 +74,7 @@ Donato puts those donors in one place. Every donor keeps a card with their blood
 **Fast and easy to find**
 
 - Server-rendered pages with unique titles and descriptions, canonical links, link-preview cards, structured data, `sitemap.xml` and `robots.txt`.
-- Lighthouse on mobile: Performance 93 to 96, Accessibility 100, Best Practices 100, SEO 100.
+- Lighthouse on mobile: SEO, Accessibility and Best Practices score 100 on every page tested, and the home page's largest paint on a throttled phone dropped from 5.8 s to 2.5 s.
 
 ## Screenshots
 
@@ -362,13 +362,15 @@ How to get it into Google search results is covered under [Deployment](#get-list
 
 ## Performance and accessibility
 
-Lighthouse results on a local build, mobile profile (desktop scores in brackets):
+Lighthouse, mobile profile, ranges over several runs on the local build and the live site:
 
 | Page | Performance | Accessibility | Best practices | SEO |
 | --- | :---: | :---: | :---: | :---: |
-| Home | 93 (98) | 100 | 100 | 100 |
-| Donors | 96 | 100 | 100 | 100 |
-| About | 96 (100) | 100 (96) | 100 | 100 |
+| Home | 57 to 93 | 100 | 100 | 100 |
+| Donors | 89 to 96 | 100 | 100 | 100 |
+| About | 96 | 100 | 100 | 100 |
+
+The home page's largest paint is steady at about 2.5 s. Its Performance score moves with the device's CPU load because the scroll scenes, the beating disc and Bindu's eye tracking share an animation loop that starts while the page is still loading. Starting that loop after load and pausing it when nothing moves is the next optimisation.
 
 What made the difference:
 
@@ -420,7 +422,7 @@ This section helps you present Donato in an interview: what to say, where to poi
    - Stopping APIs from leaking whole user documents, phone numbers included.
    - A deploy that kept serving an old version.
    - Making the site fast and visible in search.
-5. **Results.** Lighthouse mobile scores of 93 to 96 for performance and 100 for SEO and accessibility. Home-page LCP went from about 5.8 s to 2.5 s on a throttled phone profile.
+5. **Results.** Lighthouse scores 100 for SEO, accessibility and best practices, and home-page LCP went from about 5.8 s to 2.5 s on a throttled phone profile.
 6. **Next steps.** A geospatial index for search at scale, chat pagination, and urgent-request notifications.
 
 ### Five files to open if they ask to see code
@@ -442,7 +444,7 @@ This section helps you present Donato in an interview: what to say, where to poi
 | Longest chat message | 2,000 characters |
 | Session lifetime | 14 days, stored in MongoDB |
 | Rate limits | 1,000 requests per 15 minutes per IP, 100 per minute for chat |
-| Lighthouse (mobile) | Performance 93 to 96, Accessibility 100, Best Practices 100, SEO 100 |
+| Lighthouse (mobile) | SEO, Accessibility and Best Practices 100; Performance about 90 or higher on most pages |
 | Stylesheet | 512 KB → 328 KB (about 50 KB gzipped) |
 | Devanagari font | 252 KB → 67 KB |
 | Home page LCP (throttled mobile) | about 5.8 s → 2.5 s |
@@ -547,10 +549,13 @@ Reduced-motion support, a skip link, visible focus styles, labels on icon-only b
 <summary><b>SEO and performance</b></summary>
 
 **How did you make the site SEO friendly?**
-Server-rendered pages, a unique title and meta description per page, canonical links built from one `SITE_URL` (so the Render and Vercel copies don't compete), Open Graph and Twitter cards, schema.org structured data on the home page, a sitemap and robots.txt, and `noindex` on private pages. Then it was submitted to Google Search Console. Lighthouse SEO is 100.
+Server-rendered pages, a unique title and meta description per page, canonical links built from one `SITE_URL` (so the Render and Vercel copies don't compete), Open Graph and Twitter cards, schema.org structured data on the home page, a sitemap and robots.txt, and `noindex` on private pages. Lighthouse SEO is 100. The last step is outside the code: verifying the site in Google Search Console and submitting the sitemap, so Google crawls it sooner.
 
 **What was the biggest performance win?**
 Removing render-blocking third-party CSS. The Google Fonts stylesheet was 556 KB, because the Japanese fonts list hundreds of character slices. Self-hosting only the Latin files, trimming the Devanagari font from 252 KB to 67 KB, preloading the two first-paint fonts and dropping unused jQuery and Bootstrap JS took the home page's mobile LCP from about 5.8 s to 2.5 s.
+
+**Why does the home page score lower on mobile Performance than the other pages?**
+Its largest paint is fast (about 2.5 s), but Total Blocking Time is high: a trace with 4× CPU throttling showed the shared animation loop taking about 2 s of the first 8 s, plus about 3 s of style and layout work. The loop starts while the page is still loading, and some of its jobs read element positions every frame. The fixes I'd make next: start the loop after the `load` event, stop it when nothing is moving, skip eye tracking on touch screens, and use `content-visibility: auto` so off-screen sections aren't laid out until they're needed.
 
 **How do you stop users from getting stale CSS after a deploy?**
 Static files are cached for a year, so their URLs carry a version (`?v=`) built from the stylesheet's and script's modification times when the server starts. A new build means a new URL, so browsers fetch the new file.
