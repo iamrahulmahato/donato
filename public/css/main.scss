@@ -26,69 +26,11 @@ $input-focus-box-shadow: 4px 4px 0 #191A2C;
 $focus-ring-color: rgba(241, 189, 43, .6);
 
 @import "../../node_modules/bootstrap/scss/bootstrap";
-@import "../../node_modules/@ladjs/bootstrap-social/bootstrap-social";
-@import "../../node_modules/@fortawesome/fontawesome-free/scss/fontawesome";
-@import "../../node_modules/@fortawesome/fontawesome-free/scss/brands";
-@import "../../node_modules/@fortawesome/fontawesome-free/scss/regular";
-@import "../../node_modules/@fortawesome/fontawesome-free/scss/solid";
-
-
-// Basic Snapchat Button CSS
-.btn-snapchat {
-  background-color: #fffc00;
-  color: #000 !important;
-
-  &:hover, &:active {
-    background-color: #f1ef00;
-  }
-}
-
-// Basic Twitch Button CSS
-.btn-twitch {
-  background-color: #6441a5;
-  color: #FFF !important;
-
-  &:hover, &:active {
-    background-color: #503484;
-  }
-}
-
-.btn-twitter {
-  &:hover, &:active {
-    color: #FFF !important;
-  }
-}
-
-.btn-twitter {
-  color: #FFF !important;
-
-  &:hover, &:active {
-    color: #FFF !important;
-    background-color: #0f97ea;
-  }
-}
-
-.btn-google {
-  &:hover, &:active {
-    color: #FFF !important;
-  }
-}
-
-.btn-google {
-  color: #FFF !important;
-
-  &:hover, &:active {
-    color: #FFF !important;
-    background-color: #d93b27;
-  }
-}
-
-// Add a space after fontawesome icons
-.iconpadding{
-  padding-right: 6px!important;
-}
+// Font Awesome and bootstrap-social are no longer imported: every page uses the SVG icons in
+// views/partials/icons.pug, and the stylesheet blocks rendering, so unused CSS costs load time.
 
 // ---- Donato design system ----
+@import "fonts";
 @import "tokens";
 @import "base";
 @import "components";

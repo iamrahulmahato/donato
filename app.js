@@ -62,6 +62,7 @@ const donorController = require('./controllers/donorController');
  */
 const passportConfig = require('./config/passport');
 const bloodTypes = require('./config/bloodTypes');
+const site = require('./config/site');
 
 /**
  * Create Express server.
@@ -71,6 +72,9 @@ console.log('Run this app using "npm start" to include sass/scss/css builds.\n')
 
 // Blood type reference data for every view
 app.locals.bloodTypes = bloodTypes;
+// Site name, public URL and defaults for the SEO tags in views/layout.pug
+app.locals.site = site;
+app.locals.googleSiteVerification = process.env.GOOGLE_SITE_VERIFICATION || '';
 
 // Static files are cached for a year, so asset URLs carry a version that changes with the build.
 app.locals.assetVersion = (() => {
@@ -136,11 +140,23 @@ app.set('view engine', 'pug');
 app.set('trust proxy', 1);
 app.use(compression());
 app.use(logger('dev'));
+
+// Crawler files, served before sessions so search engine visits don't create login sessions.
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(site.robotsTxt());
+});
+app.get('/sitemap.xml', (req, res) => {
+  res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(site.sitemapXml());
+});
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
 // Apply rate limiting after body parsing but before session
 app.use(limiter);
+// Chat has its own limit (the general limiter skips chat paths). It must sit before the routes:
+// it used to be registered after the error handlers, where it never ran.
+app.use('/api/chat', chatLimiter);
+app.use('/chat', chatLimiter);
 const sessionMiddleware = session({
   resave: false,
   saveUninitialized: false,
@@ -183,6 +199,8 @@ app.use((req, res, next) => {
     NODE_ENV: process.env.NODE_ENV || 'development',
     isProduction: process.env.NODE_ENV === 'production'
   };
+  // one canonical address per page, so ?query variants and other hosts don't count as duplicates
+  res.locals.canonicalUrl = site.canonical(req.path);
   next();
 });
 
@@ -350,10 +368,6 @@ app.use((err, req, res, next) => {
   res.status(status);
   res.render('error', errorResponse);
 });
-
-// Apply chat-specific rate limiter to chat routes
-app.use('/api/chat', chatLimiter);
-app.use('/chat', chatLimiter);
 
 /**
  * Error handling for uncaught issues

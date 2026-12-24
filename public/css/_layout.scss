@@ -448,7 +448,8 @@
   color: var(--muted-ink);
   font-size: 11.5px;
   nav { display: flex; gap: 20px; flex-wrap: wrap; }
-  .deva { color: var(--heme); font-size: 15px; text-transform: none; letter-spacing: 0; }
+  // heme lifted 25% toward white: plain heme on ink is only 3.6:1, this is about 5:1
+  .deva { color: #E4645B; font-size: 15px; text-transform: none; letter-spacing: 0; }
 }
 
 .to-top {
@@ -519,6 +520,11 @@
   h1 { margin-bottom: 14px; }
   .lead { margin-bottom: 0; }
 }
+
+// The giant outline words and the about-page manifesto change size a lot when the display font
+// swaps in, which counts as layout shift. They wait for the fonts instead: the inline script in
+// layout.pug adds .fonts-ready (2.5s at most), and pages without JS never hide them.
+html.js:not(.fonts-ready) :is(.page-hero__ghost, .hero__ghost, .manifesto) { visibility: hidden; }
 
 .page-hero__ghost {
   @include display;

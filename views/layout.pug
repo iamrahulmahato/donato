@@ -1,7 +1,11 @@
+//- Pages can set: page, description (meta description) and robots ('noindex' for private pages).
 block vars
   - var page = 'default'
-  - var description = 'Donato connects blood donors with people who need blood nearby. Match by blood type, see who is closest and chat before you meet at a blood bank.'
 include partials/mixins
+-
+  var pageTitle = page === 'home' ? `${site.name} · ${site.tagline}` : `${title} · ${site.name}`
+  var metaDescription = (typeof description !== 'undefined' && description) || site.description
+  var metaRobots = (typeof robots !== 'undefined' && robots) || 'index, follow, max-image-preview:large'
 doctype html
 html(lang='en' data-page=page)
   head
@@ -9,24 +13,44 @@ html(lang='en' data-page=page)
     meta(name='viewport' content='width=device-width, initial-scale=1.0, viewport-fit=cover')
     meta(name='theme-color' content='#191A2C')
     meta(name='csrf-token' content=_csrf)
-    meta(name='description' content=description)
+    title= pageTitle
+    meta(name='description' content=metaDescription)
+    meta(name='robots' content=metaRobots)
+    link(rel='canonical' href=canonicalUrl)
+    if googleSiteVerification
+      meta(name='google-site-verification' content=googleSiteVerification)
+    //- link previews (WhatsApp, LinkedIn, X, Slack...)
     meta(property='og:type' content='website')
-    meta(property='og:site_name' content='Donato')
-    meta(property='og:title' content=`${title} · Donato`)
-    meta(property='og:description' content=description)
-    title #{title} · Donato
+    meta(property='og:site_name' content=site.name)
+    meta(property='og:locale' content=site.locale)
+    meta(property='og:title' content=pageTitle)
+    meta(property='og:description' content=metaDescription)
+    meta(property='og:url' content=canonicalUrl)
+    meta(property='og:image' content=site.ogImage)
+    meta(property='og:image:width' content='1200')
+    meta(property='og:image:height' content='630')
+    meta(property='og:image:alt' content=site.ogImageAlt)
+    meta(name='twitter:card' content='summary_large_image')
+    meta(name='twitter:title' content=pageTitle)
+    meta(name='twitter:description' content=metaDescription)
+    meta(name='twitter:image' content=site.ogImage)
+    if page === 'home'
+      script(type='application/ld+json')!= site.structuredData
     //- versioned, because static files are cached for a year and the old icon was green
     link(rel='icon' href=`/favicon.ico?v=${assetVersion}` sizes='32x32')
     link(rel='icon' href=`/favicon.svg?v=${assetVersion}` type='image/svg+xml')
     link(rel='apple-touch-icon' href=`/apple-touch-icon.png?v=${assetVersion}`)
-    link(rel='preconnect' href='https://fonts.googleapis.com')
-    link(rel='preconnect' href='https://fonts.gstatic.com' crossorigin)
-    link(rel='stylesheet' href='https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@600;700;800&family=Dela+Gothic+One&family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap')
+    //- fonts are self-hosted (public/fonts); the two that paint first start downloading right away
+    link(rel='preload' href='/fonts/dela-gothic-one-v19-latin-400.woff2' as='font' type='font/woff2' crossorigin)
+    link(rel='preload' href='/fonts/zen-kaku-gothic-new-v19-latin-400.woff2' as='font' type='font/woff2' crossorigin)
     link(rel='stylesheet' href=`/css/main.css?v=${assetVersion}`)
     script.
       (function (d, w) {
         var h = d.documentElement;
         h.classList.add('js');
+        // text that reflows a lot when the brand fonts swap in waits for them (2.5s at most)
+        var fontsIn = function () { h.classList.add('fonts-ready'); };
+        if (d.fonts && d.fonts.ready) { d.fonts.ready.then(fontsIn); setTimeout(fontsIn, 2500); } else fontsIn();
         var reduced = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (reduced) h.classList.add('reduced-motion');
         try {
@@ -47,7 +71,6 @@ html(lang='en' data-page=page)
     if page !== 'chat'
       include partials/footer
 
-    script(src='/js/lib/jquery.min.js')
-    script(src='/js/lib/bootstrap.bundle.min.js')
+    //- jQuery and Bootstrap's JS are not loaded: menus, toasts and dialogs live in main.js
     script(src=`/js/main.js?v=${assetVersion}`)
     block scripts

@@ -57,7 +57,7 @@ exports.getDonors = async (req, res, next) => {
     }
 
     res.render('donors', {
-      title: 'Donors',
+      title: 'Blood donors near you',
       donors: donorsWithDistance,
       match,
       compatibleTypes

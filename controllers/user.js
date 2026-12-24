@@ -66,7 +66,7 @@ exports.getLogin = (req, res) => {
     return res.redirect('/');
   }
   res.render('account/login', {
-    title: 'Login'
+    title: 'Log in'
   });
 };
 
@@ -123,7 +123,7 @@ exports.getSignup = (req, res) => {
     return res.redirect('/');
   }
   res.render('account/signup', {
-    title: 'Create Account'
+    title: 'Sign up as a blood donor'
   });
 };
 
@@ -204,7 +204,7 @@ exports.getAccount = async (req, res, next) => {
     const totalVolume = donations.reduce((sum, d) => sum + ((d.volume && d.volume.value) || 0), 0);
 
     res.render('account/profile', {
-      title: 'Account Management',
+      title: 'Your donor card',
       donations,
       eligibility,
       gapDays,
