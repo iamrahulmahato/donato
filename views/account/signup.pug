@@ -1,23 +1,57 @@
 extends ../layout
 
+block vars
+  - var page = 'auth'
+
 block content
-  .pb-2.mt-2.mb-4.border-bottom
-    h3 Sign up
-  form(id='signup-form', method='POST')
-    input(type='hidden', name='_csrf', value=_csrf)
-    .form-group.row.mb-3
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='email') Email
-      .col-md-7
-        input.form-control(type='email', name='email', id='email', placeholder='Email', autofocus, autocomplete='email', required)
-    .form-group.row.mb-3
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='password') Password
-      .col-md-7
-        input.form-control(type='password', name='password', id='password', placeholder='Password', autocomplete='new-password', minlength='8', required)
-    .form-group.row.mb-3
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='confirmPassword') Confirm Password
-      .col-md-7
-        input.form-control(type='password', name='confirmPassword', id='confirmPassword', placeholder='Confirm Password', autocomplete='new-password', minlength='8', required)
-    .form-group.offset-sm-3.col-md-7.pl-2
-      button.btn.btn-success(type='submit')
-        i.fas.fa-user-plus.fa-sm.iconpadding
-        | Signup
+  section.auth
+    .auth__side
+      .auth__card
+        .auth__peek(aria-hidden='true')
+          +bindu({ pose: 'still' })
+        .card-paper(data-reveal='scale')
+          h1 Join the pulse.
+          p.muted Create an account, then add your blood group and location to your donor card. It takes a minute.
+          form(id='signup-form', method='POST')
+            input(type='hidden', name='_csrf', value=_csrf)
+            .field
+              label.field__label(for='email') Email
+              input.input(type='email', name='email', id='email', placeholder='you@example.com', autofocus, autocomplete='email', required)
+            .field
+              label.field__label(for='password') Password
+              .input-wrap
+                input.input(type='password', name='password', id='password', placeholder='At least 8 characters', autocomplete='new-password', minlength='8', required)
+                button.pw-toggle(type='button' aria-controls='password' aria-pressed='false' aria-label='Show password' data-pw-toggle)
+                  +icon('eye', 'icon-show')
+                  +icon('eye-off', 'icon-hide')
+              .pw-meter(data-pw-meter='password' aria-hidden='true')
+                i
+                i
+                i
+                i
+              span.pw-meter-label(aria-live='polite')
+            .field
+              label.field__label(for='confirmPassword') Confirm password
+              .input-wrap
+                input.input(type='password', name='confirmPassword', id='confirmPassword', placeholder='Type it again', autocomplete='new-password', minlength='8', required)
+                button.pw-toggle(type='button' aria-controls='confirmPassword' aria-pressed='false' aria-label='Show password' data-pw-toggle)
+                  +icon('eye', 'icon-show')
+                  +icon('eye-off', 'icon-hide')
+              span.match-hint(data-pw-match='password' data-pw-confirm='confirmPassword' aria-live='polite')
+            button.dn-btn.dn-btn--red.dn-btn--lg.dn-btn--block(type='submit')
+              span Create account
+              +icon('arrow-right', 'icon--nudge')
+          .auth__alt
+            span Already on Donato?
+            a.link-arrow(href='/login')
+              | Log in
+              +icon('arrow-right')
+
+    .auth__art(style='--art: var(--plasma)' aria-hidden='true')
+      .auth__art-word JOIN
+      .auth__bubble.bubble(data-auth-bubble data-default='Welcome! Pick a strong password.' data-cover='Eyes closed, promise.' data-peek='Hmm, looks strong.') Welcome! Pick a strong password.
+      +bindu({ pose: 'wave', attrs: { 'data-auth-mascot': '' } })
+      .auth__stickers
+        span.sticker.sticker--red(style='left: 9%; bottom: 13%; --rot: -6deg') रक्तदान महादान
+        span.sticker(style='right: 9%; top: 15%; --rot: 8deg') NO.01 · YOU
+        span.sticker.sticker--paper(style='right: 11%; bottom: 22%; --rot: -5deg') 18–65 · 45 KG+

@@ -1,50 +1,133 @@
 extends layout
 
-block content
-  .pb-2.mt-2.mb-4.border-bottom
-    h3 Donors near you with matching blood group
-  
-  if !user
-    .alert.alert-warning
-      | Please 
-      a(href='/login') login 
-      | or 
-      a(href='/signup') create an account 
-      | to see donors with matching blood group and to chat with them.
-  else if !user.profile.bloodGroup
-    .alert.alert-warning
-      | Please 
-      a(href='/account') update your profile 
-      | with your blood group to see matching donors.
-  else if donors.length === 0
-    .alert.alert-info No donors found within 45km with matching blood group.
-  else
-    .row
-      each donor in donors
-        .col-md-6.mb-4
-          .card
-            .card-body
-              h5.card-title #{donor.profile.name || 'Anonymous Donor'}
-              p.card-text
-                strong Blood Group: 
-                | #{donor.profile.bloodGroup}
-                br
-                if donor.distance !== null
-                  strong Distance: 
-                  | #{donor.distance} km
-                  br
-                if donor.profile.location && donor.profile.location.address
-                  strong Location: 
-                  | #{donor.profile.location.address}
-              .d-flex.justify-content-between.align-items-center.mt-3
-                a.btn.btn-primary(href=`/chat?userId=${donor._id}`)
-                  i.fas.fa-comments.me-2
-                  | Chat with Donor
-                if donor.email
-                  a.btn.btn-outline-primary(href=`mailto:${donor.email}`)
-                    i.fas.fa-envelope.me-2
-                    | Email
+block vars
+  - var page = 'donors'
+  - var description = 'Blood donors near you on Donato, matched by blood type and sorted by distance.'
 
-block scripts
-  script.
-    // Add any required JavaScript here
+block content
+  -
+    var myType = user && user.profile ? user.profile.bloodGroup : null
+    var me = myType ? bloodTypes.byId[myType] : null
+    var compatibleLabels = (compatibleTypes || []).map(function (id) { return bloodTypes.label(id); })
+    var hasDistance = donors.some(function (d) { return d.distance !== null && d.distance !== undefined; })
+
+  section.page-hero.donors-hero
+    .page-hero__ghost(aria-hidden='true') DONORS
+    .wrap.donors-hero__inner
+      div
+        h1.display-l(data-split) Donors near you
+        if me && match === 'compatible'
+          p.lead(data-reveal) Everyone who can give red cells to #{me.label}: #{compatibleLabels.join(', ')}. Closest first.
+        else if me
+          p.lead(data-reveal) #{me.label} donors, closest first. Say hello, agree on a time, then meet at the blood bank.
+        else
+          p.lead(data-reveal) People on Donato who are ready to give, matched to your blood type and sorted by distance.
+
+        if me && donors.length
+          .donor-tools(data-reveal)
+            nav.seg-links(aria-label='Match mode')
+              a(href='/donors' aria-current=match !== 'compatible' ? 'page' : undefined) Only #{me.label}
+              a(href='/donors?match=compatible' aria-current=match === 'compatible' ? 'page' : undefined) Every compatible type
+            if hasDistance
+              .chip-row(role='group' aria-label='Distance')
+                button.chip-btn(type='button' data-distance='any' aria-pressed='true') Any distance
+                button.chip-btn(type='button' data-distance='5' aria-pressed='false') Under 5 km
+                button.chip-btn(type='button' data-distance='15' aria-pressed='false') Under 15 km
+                button.chip-btn(type='button' data-distance='45' aria-pressed='false') Under 45 km
+            label.search-field
+              span.sr-only Search donors by name or city
+              input.input(type='search' placeholder='Name or city' data-donor-search autocomplete='off')
+              +icon('search')
+        else if me && match === 'compatible'
+          .donor-tools(data-reveal)
+            nav.seg-links(aria-label='Match mode')
+              a(href='/donors') Only #{me.label}
+              a(href='/donors?match=compatible' aria-current='page') Every compatible type
+
+      if me
+        .donors-hero__you(data-reveal='scale')
+          span.type-badge.type-badge--xl(data-type=me.slug)= me.label
+          span.mono Your type
+
+  .page-body
+    .wrap
+      if !user
+        .donor-gate.card-paper(data-reveal='scale')
+          +bindu({ pose: 'wave' })
+          div
+            h2 Log in to see who can help.
+            p
+              | Donor details stay behind a login so people's information is not out in the open.
+              if donors.length
+                |  #{donors.length} #{donors.length === 1 ? 'donor is' : 'donors are'} on Donato right now.
+            .hero__actions
+              a.dn-btn.dn-btn--red(href='/signup')
+                span Create an account
+                +icon('arrow-right', 'icon--nudge')
+              a.dn-btn(href='/login') Log in
+
+      else if !myType
+        .donor-gate.card-paper(data-reveal='scale')
+          +bindu({ pose: 'lost' })
+          div
+            h2 What's your blood type?
+            p Add your blood group to your donor card and we will show the people who match you, closest first.
+            .hero__actions
+              a.dn-btn.dn-btn--red(href='/account#profile')
+                span Add my blood group
+                +icon('arrow-right', 'icon--nudge')
+
+      else if donors.length === 0
+        .donor-gate.card-paper(data-reveal='scale')
+          +bindu({ pose: 'lost' })
+          div
+            if match === 'compatible'
+              h2 Nobody compatible yet.
+              p No donor who can give to #{me.label} has joined yet. Share Donato with friends and family, every new donor widens the net.
+            else
+              h2 No #{me.label} donors yet.
+              p Try every compatible type instead. #{compatibleLabels.join(', ')} can all give red cells to #{me.label}.
+            .hero__actions
+              if match !== 'compatible'
+                a.dn-btn.dn-btn--red(href='/donors?match=compatible')
+                  span Show compatible donors
+                  +icon('arrow-right', 'icon--nudge')
+              a.dn-btn(href='/') Back home
+
+      else
+        .donor-count
+          span(data-donor-count)= `${donors.length} ${donors.length === 1 ? 'donor' : 'donors'}`
+          span= hasDistance ? 'Sorted by distance from your saved location' : 'Add your location on your donor card to sort by distance'
+
+        .donor-grid(data-donor-grid)
+          each donor, i in donors
+            -
+              var p = donor.profile || {}
+              var t = bloodTypes.byId[p.bloodGroup]
+              var name = p.name || 'Anonymous donor'
+              var place = [p.address && p.address.city, p.address && p.address.state].filter(Boolean).join(', ')
+              var km = donor.distance !== null && donor.distance !== undefined ? donor.distance : ''
+            article.donor-card(data-donor data-reveal='deal' data-km=km data-search=`${name} ${place}`.toLowerCase() style=`--i:${i % 6}`)
+              .donor-card__poster(data-type=t ? t.slug : undefined)
+                span.donor-card__initial(aria-hidden='true')= name.trim().charAt(0).toUpperCase()
+                span.donor-card__type= t ? t.label : p.bloodGroup
+                span.donor-card__tag NO.#{String(i + 1).padStart(2, '0')}
+                if km !== ''
+                  span.sticker.donor-card__distance
+                    +icon('radar')
+                    | #{km < 1 ? 'Under 1' : km} KM
+              .donor-card__band
+                h2= name
+                span= place || 'Location private'
+              .donor-card__actions
+                a.dn-btn.dn-btn--red.dn-btn--sm(href=`/chat?userId=${donor._id}`)
+                  +icon('chat')
+                  span Chat
+                if donor.email
+                  a.dn-btn.dn-btn--sm.dn-btn--square(href=`mailto:${donor.email}` aria-label=`Email ${name}` title='Email')
+                    +icon('mail')
+
+        .empty.no-results(data-no-results)
+          +bindu({ pose: 'lost' })
+          h3 Nobody matches that filter.
+          p Try a wider distance or clear the search.

@@ -1,0 +1,128 @@
+// ---------------------------------------------------------------------------
+// Donato tokens
+// Palette is named after the body: heme (red), plasma (straw), vein (blue)...
+// ---------------------------------------------------------------------------
+
+$ink: #191A2C;
+$ink-2: #23243A;
+$ink-3: #3A3B55;
+$bone: #F0ECE6;
+$paper: #FBF9F5;
+$haze: #CBC7D8;
+$haze-2: #DAD7E4;
+$heme: #DB3024;
+$heme-deep: #B3241B;
+$oxblood: #6E0F1E;
+$plasma: #F1BD2B;
+$vein: #2D5AD3;
+$thorn: #EC4F8A;
+$volt: #C7DA3A;
+$saline: #16736F;
+$frost: #A79AE8;
+$muted: #4E4D63;
+$muted-ink: #A9A8BE;
+
+// blood type -> (signal colour, text colour on it)
+$types: (
+  'o-neg': ($heme, $paper),
+  'o-pos': ($plasma, $ink),
+  'a-neg': ($thorn, $ink),
+  'a-pos': ($vein, $paper),
+  'b-neg': ($saline, $paper),
+  'b-pos': ($volt, $ink),
+  'ab-neg': ($oxblood, $paper),
+  'ab-pos': ($frost, $ink)
+);
+
+$bp-xs: 420px;
+$bp-sm: 640px;
+$bp-md: 900px;
+$bp-lg: 1200px;
+
+:root {
+  --ink: #{$ink};
+  --ink-2: #{$ink-2};
+  --ink-3: #{$ink-3};
+  --bone: #{$bone};
+  --paper: #{$paper};
+  --haze: #{$haze};
+  --haze-2: #{$haze-2};
+  --heme: #{$heme};
+  --heme-deep: #{$heme-deep};
+  --oxblood: #{$oxblood};
+  --plasma: #{$plasma};
+  --vein: #{$vein};
+  --thorn: #{$thorn};
+  --volt: #{$volt};
+  --saline: #{$saline};
+  --frost: #{$frost};
+  --muted: #{$muted};
+  --muted-ink: #{$muted-ink};
+  --line: rgba(25, 26, 44, .14);
+  --line-strong: rgba(25, 26, 44, .28);
+  --line-ink: rgba(240, 236, 230, .14);
+
+  --f-display: 'Dela Gothic One', 'Arial Black', 'Helvetica Neue', system-ui, sans-serif;
+  --f-body: 'Zen Kaku Gothic New', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --f-mono: 'DotGothic16', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --f-deva: 'Anek Devanagari', 'Nirmala UI', 'Kohinoor Devanagari', 'Mangal', sans-serif;
+
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ease-back: cubic-bezier(.34, 1.56, .64, 1);
+  // bouncy spring; browsers without linear() fall back to `ease`
+  --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+
+  --radius: 8px;
+  --radius-lg: 18px;
+  --pill: 999px;
+  --shadow: 5px 5px 0 var(--ink);
+  --shadow-sm: 3px 3px 0 var(--ink);
+  --shadow-lg: 8px 8px 0 var(--ink);
+
+  --gutter: clamp(16px, 4vw, 48px);
+  --maxw: 1320px;
+  --header-h: 88px;
+}
+
+@mixin type-colors {
+  @each $slug, $pair in $types {
+    &[data-type='#{$slug}'] {
+      --type: #{nth($pair, 1)};
+      --type-ink: #{nth($pair, 2)};
+    }
+  }
+}
+
+@mixin up($bp) {
+  @media (min-width: $bp + 1) { @content; }
+}
+
+@mixin down($bp) {
+  @media (max-width: $bp) { @content; }
+}
+
+@mixin label {
+  font-family: var(--f-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: .08em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+@mixin display {
+  font-family: var(--f-display);
+  font-weight: 400;
+  letter-spacing: -.015em;
+  line-height: .98;
+}
+
+@mixin focus-ring {
+  outline: 3px solid var(--plasma);
+  outline-offset: 3px;
+}
+
+@mixin reduced {
+  @media (prefers-reduced-motion: reduce) { @content; }
+}

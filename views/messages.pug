@@ -1,100 +1,104 @@
 extends layout
 
+block vars
+  - var page = 'messages'
+
 block content
-  style.
-    .list-group-item {
-      border-left: none;
-      border-right: none;
-      transition: background-color 0.2s;
-    }
-    .list-group-item:hover {
-      background-color: #f8f9fa;
-    }
-    .list-group-item:first-child {
-      border-top: none;
-    }
-    .list-group-item h6 {
-      color: #333;
-      margin-bottom: 0.25rem;
-    }
-    .list-group-item small {
-      color: #6c757d;
-    }
-    .badge {
-      font-weight: 500;
-    }
+  section.page-hero
+    .page-hero__ghost(aria-hidden='true') INBOX
+    .wrap
+      h1.display-l(data-split) Your conversations
+      p.lead(data-reveal) Everyone you have talked to about donating, newest first. Tap one to pick up where you left off.
 
-  .pb-2.mt-2.mb-4.border-bottom
-    h3 
-      i.fas.fa-comments.me-2
-      | Messages
+  .page-body
+    .wrap
+      .inbox.card-paper(data-reveal='scale')
+        #conversationsList(aria-live='polite')
+          .chat-list__empty
+            p Loading your conversations...
 
-  .row
-    .col-md-4.mb-4
-      .card
-        .card-header.bg-white.border-bottom-0
-          h5.mb-0 Conversations
-        #conversationsList.list-group.list-group-flush
-
-    .col-md-8.mb-4
-      .card.h-100
-        .card-body.d-flex.flex-column.justify-content-center.align-items-center.text-center.text-muted
-          i.fas.fa-comments.fa-3x.mb-3
-          p Select a conversation to start chatting
+  template#tplInboxEmpty
+    .empty
+      +bindu({ pose: 'lost' })
+      h3 No conversations yet.
+      p Find a donor who matches your blood type and say hello. Your chats will show up here.
+      a.dn-btn.dn-btn--red(href='/donors')
+        span Find donors
+        +icon('arrow-right', 'icon--nudge')
 
 block scripts
   script(src='/socket.io/socket.io.js')
   script.
-    const socket = io();
-    const userId = '#{user._id}';
+    (function () {
+      var list = document.getElementById('conversationsList');
 
-    // Fetch and display conversations
-    async function loadConversations() {
-      try {
-        const response = await fetch('/api/chat/conversations');
-        const data = await response.json();
-        
-        if (data.success) {
-          const conversationsList = document.getElementById('conversationsList');
-          conversationsList.innerHTML = '';
-          
-          data.conversations.forEach(conv => {
-            const lastMessage = conv.lastMessage ? conv.lastMessage.content : 'No messages yet';
-            const unreadBadge = conv.unreadCount > 0 ? 
-              `<span class="badge bg-danger float-end">${conv.unreadCount}</span>` : '';
-            
-            conversationsList.innerHTML += `
-              <a href="/chat?userId=${conv.otherUser._id}" 
-                 class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-                <div>
-                  <h6 class="mb-1">${conv.otherUser.profile.name || 'Anonymous User'}</h6>
-                  <small class="text-muted">${lastMessage}</small>
-                </div>
-                ${unreadBadge}
-              </a>
-            `;
-          });
+      function node(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined && text !== null) n.textContent = text;
+        return n;
+      }
+      function slug(id) {
+        if (!/^(A|B|AB|O)[+-]$/.test(id || '')) return '';
+        return id.slice(0, -1).toLowerCase() + (id.slice(-1) === '+' ? '-pos' : '-neg');
+      }
+      function timeAgo(d) {
+        var s = (Date.now() - new Date(d).getTime()) / 1000;
+        if (s < 60) return 'now';
+        if (s < 3600) return Math.floor(s / 60) + 'm';
+        if (s < 86400) return Math.floor(s / 3600) + 'h';
+        return new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+      }
 
-          if (data.conversations.length === 0) {
-            conversationsList.innerHTML = `
-              <div class="list-group-item text-center text-muted">
-                <p class="mb-0">No conversations yet</p>
-                <small>Visit <a href="/donors">Find Donors</a> to start chatting</small>
-              </div>
-            `;
-          }
+      function render(conversations) {
+        list.textContent = '';
+        if (!conversations.length) {
+          list.appendChild(document.getElementById('tplInboxEmpty').content.firstElementChild.cloneNode(true));
+          return;
         }
-      } catch (error) {
-        console.error('Error loading conversations:', error);
+        conversations.forEach(function (conv, i) {
+          var other = conv.otherUser || {};
+          var p = other.profile || {};
+          var name = p.name || 'Anonymous donor';
+          var a = node('a', 'convo');
+          a.href = '/chat?userId=' + encodeURIComponent(other._id);
+          a.style.setProperty('--i', i);
+          var av = node('span', 'avatar');
+          if (slug(p.bloodGroup)) av.dataset.type = slug(p.bloodGroup);
+          av.appendChild(node('span', 'avatar__face', name.trim().charAt(0).toUpperCase()));
+          var main = node('span', 'convo__main');
+          var top = node('span', 'convo__top');
+          top.appendChild(node('strong', '', name));
+          top.appendChild(node('span', 'convo__time', conv.lastMessage ? timeAgo(conv.lastMessage.createdAt) : ''));
+          main.appendChild(top);
+          main.appendChild(node('span', 'convo__last', conv.lastMessage ? conv.lastMessage.content : 'No messages yet'));
+          a.appendChild(av);
+          a.appendChild(main);
+          if (conv.unreadCount > 0) a.appendChild(node('span', 'convo__badge', String(conv.unreadCount)));
+          list.appendChild(a);
+        });
       }
-    }
 
-    // Load conversations on page load
-    loadConversations();
-
-    // Listen for new messages
-    socket.on('new message', (data) => {
-      if (data.receiverId === userId) {
-        loadConversations();
+      function load() {
+        fetch('/api/chat/conversations', { credentials: 'same-origin' })
+          .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+          .then(function (data) { if (data.success) render(data.conversations || []); })
+          .catch(function (error) {
+            console.error('Error loading conversations:', error);
+            list.textContent = '';
+            list.appendChild(node('p', 'chat-list__empty', 'Could not load conversations. Refresh to try again.'));
+          });
       }
-    }); 
+
+      load();
+
+      // refresh when a new message arrives (the socket uses your login session)
+      if (typeof window.io === 'function') {
+        var socket = window.io({ withCredentials: true });
+        var timer = 0;
+        socket.on('private message', function () {
+          clearTimeout(timer);
+          timer = setTimeout(load, 300);
+        });
+      }
+    }());

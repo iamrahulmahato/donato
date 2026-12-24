@@ -1,279 +1,484 @@
 extends layout
 
-block head
-  script(src='https://cdn.socket.io/4.8.1/socket.io.min.js' integrity="sha384-mkQ3/7FUtcGyoppY6bz/PORYoGqOl7/aSUMn2ymDOJcapfS6PHqxhRTMh1RR0Q6+" crossorigin="anonymous")
+block vars
+  - var page = 'chat'
 
 block content
-  style.
-    .chat-messages {
-      height: 400px;
-      overflow-y: auto;
-      padding: 1rem;
-    }
-    
-    .message {
-      display: flex;
-      margin-bottom: 1rem;
-    }
-    
-    .message.own {
-      justify-content: flex-end;
-    }
-    
-    .message-content {
-      max-width: 70%;
-      padding: 0.5rem 1rem;
-      border-radius: 1rem;
-      word-break: break-word;
-    }
-    
-    .message.own .message-content {
-      border-bottom-right-radius: 0.25rem;
-      background-color: #dc3545;
-      color: white;
-    }
-    
-    .message.other .message-content {
-      border-bottom-left-radius: 0.25rem;
-      background-color: #f8f9fa;
-    }
+  section.chat-page
+    .wrap
+      #chatApp.chat-shell(class=targetUserId ? 'has-chat' : undefined data-user-id=String(user._id) data-target-user-id=targetUserId || '')
+        aside.chat-list(aria-label='Conversations')
+          .chat-list__head
+            h1
+              | Chats
+              small(data-convo-count)
+            label.search-field
+              span.sr-only Search conversations
+              input.input(type='search' placeholder='Search by name' autocomplete='off' data-convo-search)
+              +icon('search')
+          .chat-list__items(data-convo-list aria-live='polite')
+            .chat-list__empty
+              p Loading your conversations...
 
-    .conversation-item {
-      cursor: pointer;
-      transition: background-color 0.2s;
-    }
+        section.chat-room(data-room hidden=!targetUserId aria-label='Conversation')
+          header.chat-room__head(data-room-head)
+            button.dn-btn.dn-btn--sm.dn-btn--square.chat-back(type='button' data-room-back aria-label='Back to conversations')
+              +icon('arrow-left')
+            span(data-room-avatar)
+            .chat-room__who
+              h2#chatRecipientName(data-room-name) Loading...
+              span.chat-room__presence(data-room-presence)
+                i
+                span(data-room-presence-text) Offline
+            span(data-room-type)
+            button.dn-btn.dn-btn--sm.dn-btn--square.chat-close(type='button' data-room-close aria-label='Close conversation' title='Close')
+              +icon('close')
+          #connection-status.connection-status(role='status')
+          #messageContainer.chat-messages(data-messages aria-live='polite' tabindex='0')
+            .typing-row(data-typing)
+              .mini-chat__typing(aria-label='Typing')
+                i
+                i
+                i
+          form#messageForm.chat-form(autocomplete='off')
+            label.sr-only(for='messageInput') Message
+            input.input#messageInput(type='text' placeholder='Write a message...' maxlength='2000' enterkeyhint='send')
+            button.send-btn(type='submit' aria-label='Send message')
+              +icon('send')
 
-    .conversation-item:hover {
-      background-color: #f8f9fa;
-    }
+        section.chat-empty(data-empty hidden=Boolean(targetUserId))
+          +bindu({ pose: 'wave' })
+          h2 Pick a chat.
+          p Choose a conversation on the left, or find a donor who matches your blood type and say hello.
+          a.dn-btn.dn-btn--red(href='/donors')
+            span Find donors
+            +icon('arrow-right', 'icon--nudge')
 
-    .conversation-item.active {
-      background-color: #e9ecef;
-    }
+  template#tplHello
+    .chat-hello
+      +bindu({ pose: 'wave' })
+      strong Say hello
+      span Start with when and where you could meet.
 
-  input#csrfToken(type='hidden', name='_csrf', value=_csrf)
-  .container.py-4
-    .row
-      .col-md-4.mb-4
-        .card
-          .card-header.bg-white.border-bottom-0
-            h5.mb-0 Conversations
-          .list-group.list-group-flush#conversationsList
-
-      .col-md-8
-        .card#chatContainer(class=targetUserId ? '' : 'd-none')
-          .card-header.bg-white.border-bottom-0.d-flex.justify-content-between.align-items-center
-            h5.mb-0#chatRecipientName
-            button.btn.btn-sm.btn-outline-secondary#closeChat(type='button')
-              i.fas.fa-times
-          #connection-status.text-center.mb-2
-          .card-body.chat-messages#messageContainer
-          .card-footer.bg-white
-            form#messageForm
-              .input-group
-                input.form-control#messageInput(type='text', placeholder='Type your message...')
-                button.btn.btn-danger(type='submit')
-                  i.fas.fa-paper-plane
+  template#tplListEmpty
+    .chat-list__empty
+      +bindu({ pose: 'lost' })
+      p No conversations yet.
+      a.dn-btn.dn-btn--red.dn-btn--sm(href='/donors') Find donors
 
 block scripts
+  script(src='/socket.io/socket.io.js')
   script.
-    function getCookie(name) {
-      const value = `; ${document.cookie}`;
-      const parts = value.split(`; ${name}=`);
-      if (parts.length === 2) return parts.pop().split(';').shift();
-    }
+    (function () {
+      var app = document.getElementById('chatApp');
+      var userId = app.dataset.userId;
+      var targetUserId = app.dataset.targetUserId || '';
+      var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      var csrfToken = csrfMeta ? csrfMeta.content : '';
+      var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const csrfToken = getCookie('XSRF-TOKEN');
-    const socket = io({
-      auth: {
-        userId: '#{user._id}',
-        token: csrfToken
-      }
-    });
-
-    const userId = '#{user._id}';
-    let currentChatPartner = null;
-    const targetUserId = '#{targetUserId || ""}';
-
-    async function authenticatedFetch(url, options = {}) {
-      const defaultOptions = {
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-XSRF-TOKEN': csrfToken
-        },
-        ...options
+      var els = {
+        list: app.querySelector('[data-convo-list]'),
+        count: app.querySelector('[data-convo-count]'),
+        search: app.querySelector('[data-convo-search]'),
+        room: app.querySelector('[data-room]'),
+        head: app.querySelector('[data-room-head]'),
+        avatar: app.querySelector('[data-room-avatar]'),
+        name: app.querySelector('[data-room-name]'),
+        presence: app.querySelector('[data-room-presence]'),
+        presenceText: app.querySelector('[data-room-presence-text]'),
+        type: app.querySelector('[data-room-type]'),
+        empty: app.querySelector('[data-empty]'),
+        status: document.getElementById('connection-status'),
+        messages: document.getElementById('messageContainer'),
+        typing: app.querySelector('[data-typing]'),
+        form: document.getElementById('messageForm'),
+        input: document.getElementById('messageInput'),
+        send: app.querySelector('.send-btn')
       };
-      
-      try {
-        const response = await fetch(url, defaultOptions);
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        return await response.json();
-      } catch (error) {
-        console.error('Fetch error:', error);
-        throw error;
-      }
-    }
 
-    let loadConversationsTimeout;
-    function loadConversations() {
-      clearTimeout(loadConversationsTimeout);
-      loadConversationsTimeout = setTimeout(() => {
-        authenticatedFetch('/api/chat/conversations')
-          .then(data => {
-            const conversationsList = document.getElementById('conversationsList');
-            conversationsList.innerHTML = '';
-            
-            if (data.conversations.length === 0) {
-              conversationsList.innerHTML = '<div class="list-group-item text-muted">No conversations yet</div>';
-            }
+      var state = {
+        socket: null,
+        partner: null,
+        profile: null,
+        conversations: [],
+        online: {},
+        typingFrom: null,
+        typingSent: false,
+        typingTimer: 0,
+        lastDay: null,
+        lastSender: null,
+        openedTarget: false
+      };
 
-            data.conversations.forEach(conv => {
-              const unreadBadge = conv.unreadCount > 0 
-                ? `<span class="badge bg-danger rounded-pill">${conv.unreadCount}</span>` 
-                : '';
-              
-              const item = document.createElement('a');
-              item.href = '#';
-              item.className = `list-group-item list-group-item-action conversation-item d-flex justify-content-between align-items-center ${conv.otherUser._id === currentChatPartner ? 'active' : ''}`;
-              item.innerHTML = `
-                <div>
-                  <h6 class="mb-1">${conv.otherUser.profile.name || 'Anonymous User'}</h6>
-                  <small class="text-muted">${conv.lastMessage ? conv.lastMessage.content : 'No messages yet'}</small>
-                </div>
-                ${unreadBadge}
-              `;
-              
-              item.onclick = (e) => {
-                e.preventDefault();
-                document.querySelectorAll('.conversation-item').forEach(el => el.classList.remove('active'));
-                item.classList.add('active');
-                openChat(conv.otherUser._id, conv.otherUser.profile.name || 'Anonymous User');
-              };
-              
-              conversationsList.appendChild(item);
-            });
-
-            // Always open chat if targetUserId is present
-            if (targetUserId && !currentChatPartner) {
-              authenticatedFetch(`/api/user/${targetUserId}`)
-                .then(user => {
-                  if (user && user.profile) {
-                    openChat(user._id, user.profile.name || 'Anonymous User');
-                  }
-                })
-                .catch(err => console.error('Error fetching user:', err));
-            }
-          })
-          .catch(err => console.error('Error loading conversations:', err));
-      }, 1000);
-    }
-
-    function openChat(partnerId, partnerName) {
-      currentChatPartner = partnerId;
-      document.getElementById('chatContainer').classList.remove('d-none');
-      document.getElementById('chatRecipientName').textContent = partnerName;
-      
-      authenticatedFetch(`/api/chat/history/${partnerId}`)
-        .then(data => {
-          const messageContainer = document.getElementById('messageContainer');
-          messageContainer.innerHTML = '';
-          
-          if (!data.messages || data.messages.length === 0) {
-            messageContainer.innerHTML = '<div class="text-center text-muted my-3">No messages yet</div>';
-          } else {
-            data.messages.forEach(msg => {
-              const isOwn = msg.sender._id === userId || msg.sender === userId;
-              const messageDiv = document.createElement('div');
-              messageDiv.className = `message ${isOwn ? 'own' : 'other'} mb-2`;
-              messageDiv.innerHTML = `
-                <div class="message-content">
-                  ${msg.message}
-                  <small class="d-block text-${isOwn ? 'light' : 'muted'}">${new Date(msg.createdAt).toLocaleTimeString()}</small>
-                </div>
-              `;
-              messageContainer.appendChild(messageDiv);
-            });
-          }
-          messageContainer.scrollTop = messageContainer.scrollHeight;
-          if (data.messages && data.messages.length > 0) {
-            authenticatedFetch(`/api/chat/mark-read/${partnerId}`, { method: 'POST' })
-              .then(() => loadConversations())
-              .catch(err => console.error('Error marking messages as read:', err));
-          }
-        })
-        .catch(err => console.error('Error loading chat history:', err));
-    }
-
-    // Close chat handler
-    document.getElementById('closeChat').onclick = () => {
-      document.getElementById('chatContainer').classList.add('d-none');
-      currentChatPartner = null;
-      document.querySelectorAll('.conversation-item').forEach(el => el.classList.remove('active'));
-    };
-
-    document.getElementById('messageForm').onsubmit = async (e) => {
-      e.preventDefault();
-      const input = document.getElementById('messageInput');
-      const message = input.value.trim();
-      
-      if (message && currentChatPartner) {
-        input.value = '';
-        
-        const messageContainer = document.getElementById('messageContainer');
-        const noMessagesDiv = messageContainer.querySelector('.text-center.text-muted');
-        if (noMessagesDiv) {
-          noMessagesDiv.remove();
-        }
-
-        const messageDiv = document.createElement('div');
-        messageDiv.className = 'message own mb-2';
-        const timestamp = new Date().toLocaleTimeString();
-        messageDiv.innerHTML = `
-          <div class="message-content">
-            ${message}
-            <small class="d-block text-light">${timestamp}</small>
-          </div>
-        `;
-        messageContainer.appendChild(messageDiv);
-        messageContainer.scrollTop = messageContainer.scrollHeight;
-
-        socket.emit('private message', {
-          content: message,
-          to: currentChatPartner
+      // ---- helpers -------------------------------------------------------
+      function api(url, options) {
+        var opts = Object.assign({
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken }
+        }, options || {});
+        return fetch(url, opts).then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
         });
       }
-    };
-
-    socket.on('private message', ({ content, from, createdAt }) => {
-      if (from === currentChatPartner) {
-        const messageContainer = document.getElementById('messageContainer');
-        const noMessagesDiv = messageContainer.querySelector('.text-center.text-muted');
-        if (noMessagesDiv) {
-          noMessagesDiv.remove();
-        }
-
-        const messageDiv = document.createElement('div');
-        messageDiv.className = 'message other mb-2';
-        messageDiv.innerHTML = `
-          <div class="message-content">
-            ${content}
-            <small class="d-block text-muted">${new Date(createdAt).toLocaleTimeString()}</small>
-          </div>
-        `;
-        messageContainer.appendChild(messageDiv);
-        messageContainer.scrollTop = messageContainer.scrollHeight;
-
-        authenticatedFetch(`/api/chat/mark-read/${from}`, { method: 'POST' })
-          .then(() => loadConversations())
-          .catch(err => console.error('Error marking messages as read:', err));
-      } else {
-        loadConversations();
+      function debounce(fn, ms) {
+        var t = 0;
+        return function () { clearTimeout(t); t = setTimeout(fn, ms); };
       }
-    });
+      function node(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined && text !== null) n.textContent = text;
+        return n;
+      }
+      function icon(name) {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('class', 'icon');
+        svg.setAttribute('aria-hidden', 'true');
+        var use = document.createElementNS(ns, 'use');
+        use.setAttribute('href', '#i-' + name);
+        svg.appendChild(use);
+        return svg;
+      }
+      function slug(id) {
+        if (!/^(A|B|AB|O)[+-]$/.test(id || '')) return '';
+        return id.slice(0, -1).toLowerCase() + (id.slice(-1) === '+' ? '-pos' : '-neg');
+      }
+      function label(id) { return String(id || '').replace('-', '\u2212'); }
+      function initial(name) { return (String(name || '?').trim().charAt(0) || '?').toUpperCase(); }
+      function displayName(p) { return (p && p.name) || 'Anonymous donor'; }
+      function dayKey(d) { var x = new Date(d); return x.getFullYear() + '-' + x.getMonth() + '-' + x.getDate(); }
+      function dayLabel(d) {
+        var x = new Date(d);
+        var now = new Date();
+        var yesterday = new Date(now.getTime() - 86400000);
+        if (dayKey(x) === dayKey(now)) return 'Today';
+        if (dayKey(x) === dayKey(yesterday)) return 'Yesterday';
+        return x.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: x.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+      }
+      function timeOf(d) { return new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+      function timeAgo(d) {
+        var s = (Date.now() - new Date(d).getTime()) / 1000;
+        if (s < 60) return 'now';
+        if (s < 3600) return Math.floor(s / 60) + 'm';
+        if (s < 86400) return Math.floor(s / 3600) + 'h';
+        if (s < 6 * 86400) return new Date(d).toLocaleDateString(undefined, { weekday: 'short' });
+        return new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+      }
+      function avatar(profile, size) {
+        var wrap = node('span', 'avatar');
+        if (size) wrap.style.setProperty('--size', size + 'px');
+        var s = slug(profile && profile.bloodGroup);
+        if (s) wrap.dataset.type = s;
+        wrap.appendChild(node('span', 'avatar__face', initial(profile && profile.name)));
+        wrap.appendChild(node('span', 'avatar__dot'));
+        return wrap;
+      }
+      function fromTemplate(id) {
+        var tpl = document.getElementById(id);
+        return tpl ? tpl.content.firstElementChild.cloneNode(true) : node('div');
+      }
+      function showStatus(text, isError) {
+        els.status.textContent = text;
+        els.status.classList.add('is-visible');
+        els.status.classList.toggle('is-error', Boolean(isError));
+      }
+      function hideStatus() { els.status.classList.remove('is-visible', 'is-error'); }
+      function scrollToBottom(smooth) {
+        els.messages.scrollTo({ top: els.messages.scrollHeight, behavior: smooth && !reduced ? 'smooth' : 'auto' });
+      }
 
-    // Initial load
-    loadConversations();
+      // ---- conversation list --------------------------------------------
+      function renderConversations() {
+        var q = els.search.value.trim().toLowerCase();
+        els.list.textContent = '';
+        els.count.textContent = state.conversations.length ? String(state.conversations.length) : '';
+        if (!state.conversations.length) {
+          els.list.appendChild(fromTemplate('tplListEmpty'));
+          return;
+        }
+        var shown = 0;
+        state.conversations.forEach(function (conv) {
+          var other = conv.otherUser || {};
+          var p = other.profile || {};
+          if (q && displayName(p).toLowerCase().indexOf(q) === -1) return;
+          var btn = node('button', 'convo');
+          btn.type = 'button';
+          btn.dataset.id = other._id;
+          btn.style.setProperty('--i', shown);
+          if (other._id === state.partner) btn.classList.add('is-active');
+          var av = avatar(p);
+          if (state.online[other._id]) av.classList.add('is-online');
+          var main = node('span', 'convo__main');
+          var top = node('span', 'convo__top');
+          top.appendChild(node('strong', '', displayName(p)));
+          top.appendChild(node('span', 'convo__time', conv.lastMessage ? timeAgo(conv.lastMessage.createdAt) : ''));
+          var typing = state.typingFrom === other._id;
+          var last = node('span', 'convo__last' + (typing ? ' is-typing' : ''), typing ? 'typing...' : (conv.lastMessage ? conv.lastMessage.content : 'No messages yet'));
+          main.appendChild(top);
+          main.appendChild(last);
+          btn.appendChild(av);
+          btn.appendChild(main);
+          if (conv.unreadCount > 0 && other._id !== state.partner) btn.appendChild(node('span', 'convo__badge', String(conv.unreadCount)));
+          btn.addEventListener('click', function () { openChat(other._id, p); });
+          els.list.appendChild(btn);
+          shown += 1;
+        });
+        if (!shown) els.list.appendChild(node('p', 'chat-list__empty', 'Nobody by that name.'));
+      }
 
+      function loadConversations() {
+        return api('/api/chat/conversations').then(function (data) {
+          state.conversations = data.conversations || [];
+          renderConversations();
+          queryPresence();
+          if (targetUserId && !state.openedTarget) {
+            state.openedTarget = true;
+            var known = state.conversations.filter(function (c) { return c.otherUser._id === targetUserId; })[0];
+            if (known) return openChat(targetUserId, known.otherUser.profile);
+            return api('/api/user/' + encodeURIComponent(targetUserId)).then(function (u) {
+              if (u && u.profile) openChat(u._id, u.profile);
+            });
+          }
+        }).catch(function (err) {
+          console.error('Error loading conversations:', err);
+          els.list.textContent = '';
+          els.list.appendChild(node('p', 'chat-list__empty', 'Could not load conversations. Refresh to try again.'));
+        });
+      }
+      var refreshConversations = debounce(loadConversations, 400);
+
+      function bumpConversation(partnerId, text) {
+        var conv = state.conversations.filter(function (c) { return c.otherUser._id === partnerId; })[0];
+        if (!conv) { refreshConversations(); return; }
+        conv.lastMessage = { content: text, createdAt: new Date().toISOString() };
+        state.conversations = [conv].concat(state.conversations.filter(function (c) { return c !== conv; }));
+        renderConversations();
+      }
+
+      // ---- presence --------------------------------------------------------
+      function queryPresence() {
+        if (!state.socket || !state.socket.connected) return;
+        var ids = state.conversations.map(function (c) { return c.otherUser._id; });
+        if (state.partner && ids.indexOf(state.partner) === -1) ids.push(state.partner);
+        if (!ids.length) return;
+        state.socket.emit('presence:query', ids, function (status) {
+          Object.assign(state.online, status || {});
+          updatePresence();
+        });
+      }
+      function updatePresence() {
+        var online = Boolean(state.partner && state.online[state.partner]);
+        els.presence.classList.toggle('is-online', online);
+        els.presenceText.textContent = online ? 'Online now' : 'Offline';
+        var av = els.avatar.querySelector('.avatar');
+        if (av) av.classList.toggle('is-online', online);
+        Array.prototype.forEach.call(els.list.querySelectorAll('.convo'), function (b) {
+          var a = b.querySelector('.avatar');
+          if (a) a.classList.toggle('is-online', Boolean(state.online[b.dataset.id]));
+        });
+      }
+
+      // ---- messages ----------------------------------------------------------
+      function addHello() {
+        if (!els.messages.querySelector('.chat-hello')) els.messages.insertBefore(fromTemplate('tplHello'), els.typing);
+      }
+      function removeHello() {
+        var hello = els.messages.querySelector('.chat-hello');
+        if (hello) hello.remove();
+      }
+      function appendMessage(m) {
+        removeHello();
+        var key = dayKey(m.createdAt);
+        if (state.lastDay !== key) {
+          els.messages.insertBefore(node('div', 'day-sep', dayLabel(m.createdAt)), els.typing);
+          state.lastDay = key;
+          state.lastSender = null;
+        }
+        var wrap = node('div', 'msg ' + (m.own ? 'msg--own' : 'msg--other'));
+        if (m.history) wrap.classList.add('is-history');
+        if (state.lastSender === (m.own ? 'me' : 'them')) wrap.classList.add('is-grouped');
+        state.lastSender = m.own ? 'me' : 'them';
+        wrap.appendChild(node('div', 'msg__bubble', m.text));
+        var meta = node('span', 'msg__meta');
+        meta.appendChild(node('span', '', timeOf(m.createdAt)));
+        if (m.own) meta.appendChild(icon('check2'));
+        wrap.appendChild(meta);
+        els.messages.insertBefore(wrap, els.typing);
+        return wrap;
+      }
+      function showTyping(on) {
+        els.typing.classList.toggle('is-visible', on);
+        if (on) scrollToBottom(true);
+      }
+      function stopTyping() {
+        clearTimeout(state.typingTimer);
+        if (state.typingSent && state.socket && state.partner) state.socket.emit('typing', { to: state.partner, typing: false });
+        state.typingSent = false;
+      }
+
+      function openChat(partnerId, profile) {
+        if (state.partner && state.partner !== partnerId) stopTyping();
+        state.partner = partnerId;
+        state.profile = profile || {};
+        state.lastDay = null;
+        state.lastSender = null;
+        app.classList.add('has-chat');
+        els.room.hidden = false;
+        els.empty.hidden = true;
+        els.name.textContent = displayName(profile);
+        var s = slug(profile && profile.bloodGroup);
+        if (s) els.head.dataset.type = s; else delete els.head.dataset.type;
+        els.avatar.textContent = '';
+        els.avatar.appendChild(avatar(profile, 46));
+        els.type.textContent = '';
+        if (s) {
+          var badge = node('span', 'type-badge', label(profile.bloodGroup));
+          badge.dataset.type = s;
+          els.type.appendChild(badge);
+        }
+        updatePresence();
+        showTyping(false);
+        Array.prototype.forEach.call(els.list.querySelectorAll('.convo'), function (b) {
+          b.classList.toggle('is-active', b.dataset.id === partnerId);
+        });
+        if (window.history && history.replaceState) history.replaceState(null, '', '/chat?userId=' + encodeURIComponent(partnerId));
+
+        Array.prototype.slice.call(els.messages.children).forEach(function (c) { if (c !== els.typing) c.remove(); });
+        if (window.matchMedia('(pointer: fine)').matches) els.input.focus({ preventScroll: true });
+
+        return api('/api/chat/history/' + encodeURIComponent(partnerId)).then(function (data) {
+          if (state.partner !== partnerId) return;
+          var list = data.messages || [];
+          if (!list.length) addHello();
+          list.forEach(function (msg) {
+            var senderId = msg.sender && msg.sender._id ? msg.sender._id : msg.sender;
+            appendMessage({ text: msg.message, own: String(senderId) === userId, createdAt: msg.createdAt, history: true });
+          });
+          scrollToBottom(false);
+          if (list.length) {
+            return api('/api/chat/mark-read/' + encodeURIComponent(partnerId), { method: 'POST' })
+              .then(refreshConversations)
+              .catch(function (err) { console.error('Error marking messages as read:', err); });
+          }
+        }).catch(function (err) {
+          console.error('Error loading chat history:', err);
+          showStatus('Could not load this conversation.', true);
+        });
+      }
+
+      function closeChat() {
+        stopTyping();
+        state.partner = null;
+        app.classList.remove('has-chat');
+        els.room.hidden = true;
+        els.empty.hidden = false;
+        if (window.history && history.replaceState) history.replaceState(null, '', '/chat');
+        Array.prototype.forEach.call(els.list.querySelectorAll('.convo'), function (b) { b.classList.remove('is-active'); });
+      }
+
+      app.querySelector('[data-room-close]').addEventListener('click', closeChat);
+      app.querySelector('[data-room-back]').addEventListener('click', closeChat);
+      els.search.addEventListener('input', renderConversations);
+
+      els.form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var text = els.input.value.trim();
+        if (!text || !state.partner) return;
+        if (!state.socket || !state.socket.connected) {
+          showStatus('You are offline. The message was not sent.', true);
+          return;
+        }
+        els.input.value = '';
+        var partner = state.partner;
+        var msg = appendMessage({ text: text, own: true, createdAt: new Date() });
+        msg.classList.add('is-pending');
+        scrollToBottom(true);
+        els.send.classList.remove('is-flying');
+        void els.send.offsetWidth;
+        els.send.classList.add('is-flying');
+        stopTyping();
+        state.socket.timeout(10000).emit('private message', { content: text, to: partner }, function (err, res) {
+          msg.classList.remove('is-pending');
+          if (err || !res || !res.ok) {
+            msg.classList.add('is-failed');
+            var meta = msg.querySelector('.msg__meta span');
+            if (meta) meta.textContent = 'Not sent. ' + ((res && res.error) || 'Check your connection.');
+            return;
+          }
+          bumpConversation(partner, text);
+        });
+      });
+
+      els.input.addEventListener('input', function () {
+        if (!state.socket || !state.socket.connected || !state.partner) return;
+        if (!state.typingSent) {
+          state.socket.emit('typing', { to: state.partner, typing: true });
+          state.typingSent = true;
+        }
+        clearTimeout(state.typingTimer);
+        state.typingTimer = setTimeout(stopTyping, 2200);
+      });
+      els.input.addEventListener('blur', stopTyping);
+
+      // ---- live connection ---------------------------------------------------
+      function connect() {
+        if (typeof window.io !== 'function') {
+          showStatus('Live chat is unavailable right now. You can still read your messages.', true);
+          return;
+        }
+        var socket = window.io({ withCredentials: true });
+        state.socket = socket;
+
+        socket.on('connect', function () { hideStatus(); queryPresence(); });
+        socket.on('disconnect', function () { showStatus('Connection lost. Reconnecting...'); });
+        socket.on('connect_error', function (err) {
+          showStatus(err && err.message === 'not authenticated' ? 'Your session ended. Please log in again.' : 'Cannot reach the chat server. Retrying...', true);
+        });
+        socket.on('chat error', function (data) { showStatus((data && data.message) || 'Something went wrong.', true); });
+
+        socket.on('private message', function (data) {
+          if (data.from === state.partner) {
+            appendMessage({ text: data.content, own: false, createdAt: data.createdAt });
+            showTyping(false);
+            scrollToBottom(true);
+            api('/api/chat/mark-read/' + encodeURIComponent(data.from), { method: 'POST' })
+              .then(refreshConversations)
+              .catch(function (err) { console.error('Error marking messages as read:', err); });
+          } else {
+            refreshConversations();
+          }
+        });
+        socket.on('private message:sent', function (data) {
+          if (data.to === state.partner) {
+            appendMessage({ text: data.content, own: true, createdAt: data.createdAt });
+            scrollToBottom(true);
+          }
+          refreshConversations();
+        });
+        socket.on('typing', function (data) {
+          state.typingFrom = data.typing ? data.from : (state.typingFrom === data.from ? null : state.typingFrom);
+          if (data.from === state.partner) showTyping(Boolean(data.typing));
+          renderConversations();
+        });
+        socket.on('presence', function (data) {
+          state.online[data.userId] = Boolean(data.online);
+          updatePresence();
+        });
+      }
+
+      loadConversations();
+      if (typeof window.io === 'function') connect();
+      else {
+        var cdn = document.createElement('script');
+        cdn.src = 'https://cdn.socket.io/4.8.1/socket.io.min.js';
+        cdn.integrity = 'sha384-mkQ3/7FUtcGyoppY6bz/PORYoGqOl7/aSUMn2ymDOJcapfS6PHqxhRTMh1RR0Q6+';
+        cdn.crossOrigin = 'anonymous';
+        cdn.onload = connect;
+        cdn.onerror = connect;
+        document.head.appendChild(cdn);
+      }
+      setInterval(function () { if (!document.hidden) renderConversations(); }, 60000);
+    }());

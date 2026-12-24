@@ -1,122 +1,88 @@
 extends layout
 
+block vars
+  - var page = 'about'
+  - var description = 'Why we built Donato, and the five people behind it.'
+
 block content
-  style.
-    .about-section {
-      padding: 4rem 0;
-      background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-    }
-    
-    .team-section {
-      padding: 4rem 0;
-      background: white;
-    }
-    
-    .about-card {
-      background: white;
-      border-radius: 15px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-      padding: 2rem;
-      margin-bottom: 2rem;
-    }
-    
-    .team-card {
-      background: white;
-      border-radius: 15px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-      padding: 2rem;
-      text-align: center;
-      transition: transform 0.3s ease;
-    }
-    
-    .team-card:hover {
-      transform: translateY(-10px);
-    }
-    
-    .team-role {
-      color: #F46F6F;
-      font-weight: 600;
-      margin: 1rem 0;
-    }
-    
-    .team-name {
-      font-size: 1.5rem;
-      font-weight: bold;
-      margin-bottom: 0.5rem;
-    }
-    
-    .about-title {
-      color: #F46F6F;
-      font-size: 2.5rem;
-      font-weight: bold;
-      margin-bottom: 2rem;
-      text-align: center;
-    }
-    
-    .section-title {
-      color: #333;
-      font-size: 2rem;
-      font-weight: bold;
-      margin-bottom: 2rem;
-      text-align: center;
-    }
-    
-    .about-text {
-      font-size: 1.1rem;
-      line-height: 1.8;
-      color: #666;
-    }
-    
-    .team-icon {
-      font-size: 2.5rem;
-      color: #F46F6F;
-      margin-bottom: 1rem;
-    }
+  -
+    var team = [
+      { name: 'Srajan', deva: 'सृजन', role: 'DevOps', line: 'Keeps Donato deployed, monitored and running.', color: 'o-neg' },
+      { name: 'Tanmay', deva: 'तन्मय', role: 'Frontend', line: 'Builds the screens you tap through.', color: 'o-pos' },
+      { name: 'Prince', deva: 'प्रिंस', role: 'Frontend', line: 'Makes every page quick on any phone.', color: 'a-pos' },
+      { name: 'Adnan', deva: 'अदनान', role: 'Backend', line: 'Writes the server code behind matching.', color: 'b-pos' },
+      { name: 'Rahul', deva: 'राहुल', role: 'Backend', line: 'Designs the systems that hold it together.', color: 'ab-pos' }
+    ]
+    var manifesto = 'Finding blood should not depend on who you know. When someone needs it, the right donor is usually close by, just not in your contacts. Donato puts them on the same map, and gives you a way to say hello.'
+    var redWords = ['who', 'you', 'know.', 'close', 'by,', 'same', 'map,']
+    var words = manifesto.split(' ')
 
-  .about-section
-    .container
-      h1.about-title About Donato
-      .row.justify-content-center
-        .col-md-8
-          .about-card
-            p.about-text
-              | Donato is a revolutionary blood donation platform that connects blood donors with those in need. Our mission is to make blood donation more accessible and efficient by leveraging technology to bridge the gap between donors and recipients.
-            p.about-text
-              | With real-time location tracking and instant messaging capabilities, Donato ensures that help is always just a few clicks away. Whether you're a regular donor or someone in urgent need of blood, our platform makes the process simple, secure, and efficient.
-            p.about-text
-              | Join us in our mission to save lives and make blood donation more accessible to everyone.
+  section.page-hero.about-hero
+    .page-hero__ghost(aria-hidden='true') HUM
+    .wrap
+      h1(data-reveal) Blood should be #[span.swipe one message] away.
+      p.lead(data-reveal) Donato connects blood donors with the people who need them. Location and chat make it quick to find help nearby, and simple to give it.
 
-  .team-section
-    .container
-      h2.section-title Our Team
-      .row.justify-content-center
-        .col-md-4.mb-4
-          .team-card
-            i.fas.fa-user-tie.team-icon
-            h3.team-name Srajan
-            p.team-role DevOps Developer
-            p.text-muted Ensuring smooth deployment and infrastructure management
-        .col-md-4.mb-4
-          .team-card
-            i.fas.fa-user-astronaut.team-icon
-            h3.team-name Tanmay
-            p.team-role Frontend Developer
-            p.text-muted Creating beautiful and intuitive user interfaces
-        .col-md-4.mb-4
-          .team-card
-            i.fas.fa-user-ninja.team-icon
-            h3.team-name Prince
-            p.team-role Frontend Developer
-            p.text-muted Building responsive and interactive web experiences
-        .col-md-4.mb-4
-          .team-card
-            i.fas.fa-user-graduate.team-icon
-            h3.team-name Adnan
-            p.team-role Backend Developer
-            p.text-muted Developing robust server-side solutions
-        .col-md-4.mb-4
-          .team-card
-            i.fas.fa-user-shield.team-icon
-            h3.team-name Rahul
-            p.team-role Backend Developer
-            p.text-muted Architecting scalable backend systems 
+  section.manifesto-wrap(data-scene='manifesto')
+    .manifesto-sticky
+      .wrap
+        p.manifesto(style=`--n:${words.length}`)
+          each w, i in words
+            span.w(class=redWords.indexOf(w) !== -1 ? 'w--red' : undefined style=`--i:${i}`)= `${w} `
+
+  section.section
+    .wrap
+      .section-head
+        div
+          h2.display-m(data-split) Three rules we build by.
+      .principles
+        article.principle(data-reveal style='--i:0')
+          span.mono 01 · DISTANCE
+          h3 Nearby first.
+          p Donors are sorted by distance from you. In an emergency, ten kilometres matters more than anything else on the screen.
+        article.principle(data-reveal style='--i:1')
+          span.mono 02 · TRUST
+          h3 Talk before you meet.
+          p Chat inside Donato to agree on the blood bank, the time and the details before anyone leaves home.
+        article.principle(data-reveal style='--i:2')
+          span.mono 03 · CONTROL
+          h3 Your card, your call.
+          p You decide what goes on your donor card and who you talk to. Your phone number is never listed.
+
+  section.section(style='padding-top: 0')
+    .wrap
+      .section-head
+        div
+          h2.display-m(data-split) Five people, one pulse.
+        p.lead(data-reveal) A small team of students who wanted the next blood request in the family group chat to end faster.
+      .team-wall
+        each m, i in team
+          article.poster(data-type=m.color data-reveal='deal' style=`--i:${i}; --r:${[-1.5, 1.2, -.6, 1.4, -1][i]}deg`)
+            span.poster__deva(lang='hi' aria-hidden='true')= m.deva
+            span.poster__tag NO.#{String(i + 1).padStart(2, '0')} · #{m.role.toUpperCase()}
+            .poster__glyph(aria-hidden='true')
+              span= m.name.charAt(0)
+              span= m.name.charAt(0)
+            .poster__band
+              h3= m.name
+              span= m.line
+
+  section.section.final
+    .wrap.final__layout
+      .final__copy
+        h2(data-split) Your type is somebody's lifeline.
+        .hero__actions(data-reveal)
+          if user
+            a.dn-btn.dn-btn--ink.dn-btn--lg(href='/donors')
+              span Find donors
+              span.dn-btn__bubble
+                +icon('arrow-up-right')
+          else
+            a.dn-btn.dn-btn--ink.dn-btn--lg(href='/signup')
+              span Become a donor
+              span.dn-btn__bubble
+                +icon('arrow-up-right')
+            a.dn-btn.dn-btn--bone.dn-btn--lg(href='/login') Log in
+      .final__art(data-reveal='scale')
+        .final__circle
+          +bindu({ pose: 'wave' })

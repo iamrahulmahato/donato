@@ -1,31 +1,36 @@
 extends layout
 
+block vars
+  - var page = 'auth'
+
 block head
   script(src='https://www.google.com/recaptcha/api.js' async='' defer='')
 
 block content
-  .pb-2.mt-2.mb-4.border-bottom
-    h3 Contact Form
-
-  form(method='POST')
-    input(type='hidden', name='_csrf', value=_csrf)
-    if (unknownUser)
-      .form-group.row
-        label(class='col-md-2 col-form-label font-weight-bold', for='name') Name
-        .col-md-8
-          input.form-control(type='text', name='name', id='name', autocomplete='name', autofocus, required)
-      .form-group.row
-        label(class='col-md-2 col-form-label font-weight-bold', for='email') Email
-        .col-md-8
-          input.form-control(type='email', name='email', id='email', autocomplete='email', required)
-    .form-group.row
-      label(class='col-md-2 col-form-label font-weight-bold', for='message') Please describe the issue or your suggestion
-      .col-md-8
-        textarea.form-control(name='message', id='message', rows='7', autofocus=(!unknownUser).toString(), required)
-    .form-group
-      .offset-md-2.col-md-8.p-1
-        .g-recaptcha(data-sitekey=sitekey)
-        br
-        button.btn.btn-primary(type='submit')
-          i.far.fa-envelope.fa-sm.iconpadding
-          | Send
+  section.auth
+    .auth__side
+      .auth__card
+        .card-paper(data-reveal='scale')
+          h1 Say hello.
+          p.muted Found a bug or have an idea? Tell us and we will get back to you.
+          form(method='POST')
+            input(type='hidden', name='_csrf', value=_csrf)
+            if (unknownUser)
+              .field
+                label.field__label(for='name') Name
+                input.input(type='text', name='name', id='name', autocomplete='name', autofocus, required)
+              .field
+                label.field__label(for='email') Email
+                input.input(type='email', name='email', id='email', autocomplete='email', required)
+            .field
+              label.field__label(for='message') Your message
+              textarea.input(name='message', id='message', rows='6', autofocus=(!unknownUser).toString(), required)
+            .field
+              .g-recaptcha(data-sitekey=sitekey)
+            button.dn-btn.dn-btn--red.dn-btn--lg.dn-btn--block(type='submit')
+              +icon('mail')
+              span Send
+    .auth__art(style='--art: var(--saline)' aria-hidden='true')
+      .auth__art-word HELLO
+      .auth__bubble.bubble We read every message.
+      +bindu({ pose: 'wave' })

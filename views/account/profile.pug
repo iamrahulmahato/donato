@@ -1,241 +1,333 @@
 extends ../layout
 
+block vars
+  - var page = 'account'
+
 block content
-  #locationStatus.alert.alert-primary Getting your location...
-  .pb-2.mt-2.mb-4.border-bottom
-    h3 Donor Profile
+  -
+    var p = user.profile || {}
+    var t = p.bloodGroup ? bloodTypes.byId[p.bloodGroup] : null
+    var addr = p.address || {}
+    var coords = p.location && p.location.coordinates
+    var loc = coords && coords.length === 2 && !(coords[0] === 0 && coords[1] === 0) ? coords : null
+    var fmt = function (d) { return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); }
+    var memberSince = user.createdAt ? new Date(user.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '—'
+    var firstName = (p.name || '').trim().split(/\s+/)[0] || 'there'
+    var today = new Date().toISOString().slice(0, 10)
+    var donorNo = String(user._id).slice(-6).toUpperCase()
+    var ready = !eligibility || eligibility.daysLeft === 0
+    var ringVal = eligibility ? eligibility.progress : 0
 
-  form(action='/account/profile' method='POST')
-    input(type='hidden' name='_csrf', value=_csrf)
-    input(type='hidden' name='latitude' id='latitude')
-    input(type='hidden' name='longitude' id='longitude')
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='email') Email
-      .col-md-7
-        input.form-control(type='email' name='email' id='email', value=user.email, autocomplete='email', required)
-      .offset-sm-3.col-md-7.pl-3.mb-2
-        if user.emailVerified
-          .text-success.font-italic
-            | Verified
+  //- ---------------------------------------------------------------- donor card
+  section.page-hero.account-hero
+    .wrap.account-top
+      .donor-pass-wrap(data-reveal='scale')
+        .donor-pass(data-tilt)
+          .donor-pass__type(data-type=t ? t.slug : undefined)
+            span.mono DONOR · #{donorNo}
+            strong= t ? t.label : '?'
+            if t
+              span.mono= t.kicker
+            else
+              a(href='#profile') Add your type
+          .donor-pass__body
+            .donor-pass__top
+              span
+                +logoMark()
+                | DONOR PASS
+              span= user.emailVerified ? 'VERIFIED' : 'UNVERIFIED'
+            p.donor-pass__name= p.name || 'Your name here'
+            dl.donor-pass__fields
+              div
+                dt Age
+                dd= p.age || '—'
+              div
+                dt City
+                dd= addr.city || '—'
+              div
+                dt Member since
+                dd= memberSince
+              div
+                dt Donations
+                dd= donations.length
+            .donor-pass__barcode(aria-hidden='true')
+          +avatar(user, { img: p.picture || user.gravatar(120, 'blank'), size: 58, cls: 'donor-pass__avatar' })
+          span.donor-pass__sheen(aria-hidden='true')
+
+      .account-summary
+        h1.display-m(data-split) Hi, #{firstName}.
+        if !t
+          p.lead(data-reveal) Add your blood group and location below so people nearby can find you.
+        else if eligibility && eligibility.daysLeft > 0
+          p.lead(data-reveal) You can give whole blood again on #{fmt(eligibility.next)}. Thank you for showing up.
         else
-          .text-danger.font-italic
-            | Unverified: &nbsp;
-            a(href='/account/verify') Send verification email
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='name') Name
-      .col-md-7.mt-2
-        input.form-control(type='text' name='name' id='name', value=user.profile.name, autocomplete='name')
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='age') Age
-      .col-md-7.mt-2
-        input.form-control(type='number' name='age' id='age', value=user.profile.age)
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='phone') Phone
-      .col-md-7.mt-2
-        .input-group
-          span.input-group-text +91
-          input.form-control(type='tel' name='phone' id='phone', value=user.profile.phone, autocomplete='tel')
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right Gender
-      .col-sm-6.mt-2
-        .form-check.form-check-inline
-          input(type='radio' class='form-check-input' checked=user.profile.gender == 'male' name='gender' value='male' data-toggle='radio')
-          label.form-check-label Male
+          p.lead(data-reveal) You are on the map as a #{t.label} donor. Thank you for being there.
+        .stats(data-reveal)
+          .stat
+            strong(data-count=donations.length)= donations.length
+            span Donations
+          .stat
+            strong(data-count=totalVolume)= totalVolume
+            span mL given
+          .stat
+            strong(data-count=donations.length * 3)= donations.length * 3
+            span People helped, up to
+          .stat.stat--ring
+            .ring(style=`--val: ${ringVal.toFixed(3)}; --ring: ${ready && eligibility ? 'var(--saline)' : 'var(--heme)'}`)
+              svg(viewBox='0 0 110 110' aria-hidden='true')
+                circle.ring__track(cx='55' cy='55' r='48')
+                circle.ring__bar(cx='55' cy='55' r='48')
+              .ring__label
+                if eligibility && eligibility.daysLeft > 0
+                  strong= eligibility.daysLeft
+                  span days left
+                else if eligibility
+                  strong
+                    +icon('check')
+                  span ready
+                else
+                  strong —
+                  span no log
+            div
+              if eligibility && eligibility.daysLeft > 0
+                h3 Next donation: #{fmt(eligibility.next)}
+                p Last gave on #{fmt(eligibility.last)}. The gap for you is #{eligibility.gapDays} days.
+              else if eligibility
+                h3 Ready to give again
+                p Your last donation was on #{fmt(eligibility.last)}, more than #{eligibility.gapDays} days ago.
+              else
+                h3 When can you give next?
+                p Log your last donation below and we will count down to the next one.
 
-        .form-check.form-check-inline
-          input(type='radio' class='form-check-input' checked=user.profile.gender == 'female' name='gender' value='female' data-toggle='radio')
-          label.form-check-label Female
+  //- ---------------------------------------------------------------- sections
+  .page-body
+    .wrap.account-layout
+      nav.account-nav(data-spy aria-label='Account sections')
+        a.is-current(href='#profile')
+          +icon('user')
+          | Profile
+        a(href='#donations')
+          +icon('drop')
+          | Donation log
+        a(href='#password')
+          +icon('lock')
+          | Password
+        a(href='#danger')
+          +icon('alert')
+          | Delete account
 
-        .form-check.form-check-inline
-          input(type='radio' class='form-check-input' checked=user.profile.gender == 'other' name='gender' value='other' data-toggle='radio')
-          label.form-check-label Other
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='bloodGroup') Blood Group
-      .col-md-7.mb-2
-        select.form-select(name='bloodGroup' id='bloodGroup')
-          each bloodGroup in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
-            option(value=bloodGroup, selected=bloodGroup == user.profile.bloodGroup)= bloodGroup
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='street') Street
-      .col-md-7.mb-2
-          input.form-control(type='text' name='street' id='street', value=user.profile.address.street, autocomplete='street')
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='city') City
-      .col-md-7.mb-2
-          input.form-control(type='text' name='city' id='city', value=user.profile.address.city, autocomplete='city')
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='state') State
-      .col-md-7.mb-2
-          input.form-control(type='text' name='state' id='state', value=user.profile.address.state, autocomplete='state')
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='country') Country
-      .col-md-7.mb-2
-          input.form-control(type='text' name='country' id='country', value=user.profile.address.country, autocomplete='country')
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='postalCode') PIN
-      .col-md-7.mb-2
-          input.form-control(type='text' name='postalCode' id='postalCode', value=user.profile.address.postalCode)
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='website') Website
-      .col-md-7.mb-2
-        input.form-control(type='url' name='website' id='website', value=user.profile.website, autocomplete='url')
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right Gravatar
-      .col-sm-4.mb-2
-        img(src=user.gravatar(), class='profile' width='100' height='100')
-    .form-group
-      .offset-sm-3.col-md-7.pl-2
-        button.btn.btn.btn-primary(type='submit', id='submitButton', disabled)
-          i.fas.fa-pencil-alt.fa-sm.iconpadding
-          | Update Profile
+      div
+        section#profile.panel.card-paper(data-reveal)
+          .panel__head
+            div
+              h2 Profile
+              p Your blood group and location decide who sees you in their donor list.
 
-  .pb-2.mt-2.mb-4.border-bottom
-    h3 Donation History
-  
-  if donations.length > 0
-    table.table.table-striped.table-hover
-      thead
-        tr
-          th Date
-          th Blood Group
-          th Location
-          th Status
-      tbody
-        each donation in donations
-          tr
-            td= new Date(donation.createdAt).toLocaleDateString()
-            td= donation.bloodGroup
-            td= donation.location
-            td= donation.status
-  else
-    p No donations found
+          #locationStatus.loc-status(data-state=loc ? 'ok' : 'idle' data-has-location=loc ? '1' : '0')
+            span.live-dot
+            span(data-loc-text)= loc ? 'Using your saved location to sort donors by distance.' : 'Share your location once so donors can be sorted by distance.'
+            button.dn-btn.dn-btn--sm(type='button' data-loc-btn)
+              +icon('locate')
+              span= loc ? 'Update location' : 'Share location'
 
-  .pb-2.mt-2.mb-4.border-bottom
-    h3 Change Password
+          form(action='/account/profile' method='POST')
+            input(type='hidden' name='_csrf', value=_csrf)
+            input(type='hidden' name='latitude' id='latitude' value=loc ? loc[1] : '')
+            input(type='hidden' name='longitude' id='longitude' value=loc ? loc[0] : '')
 
-  form(action='/account/password' method='POST')
-    input(type='hidden' name='_csrf', value=_csrf)
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='password') New Password
-      .col-md-7.mb-2
-        input.form-control(type='password' name='password' id='password' autocomplete='new-password' minlength='8', required)
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='confirmPassword') Confirm Password
-      .col-md-7.mb-2
-        input.form-control(type='password' name='confirmPassword' id='confirmPassword' autocomplete='new-password' minlength='8', required)
-    .form-group
-      .offset-sm-3.col-md-7.pl-2
-        button.btn.btn-primary(type='submit')
-          i.fas.fa-lock.fa-sm.iconpadding
-          | Change Password
+            .field
+              span.field__label#bg-label Blood group
+              .type-picker(role='radiogroup' aria-labelledby='bg-label')
+                each bt in bloodTypes.list
+                  input(type='radio' name='bloodGroup' id=`bg-${bt.slug}` value=bt.id checked=p.bloodGroup === bt.id)
+                  label(for=`bg-${bt.slug}` data-type=bt.slug)= bt.label
 
-  .pb-2.mt-2.mb-4.border-bottom
-    h3 Delete Account
+            .form-grid
+              .field
+                label.field__label(for='name') Name
+                input.input(type='text' name='name' id='name' value=p.name autocomplete='name' placeholder='Your full name')
+              .field
+                label.field__label(for='email')
+                  | Email
+                  if user.emailVerified
+                    span.tag.tag--paper Verified
+                  else
+                    a(href='/account/verify') Verify email
+                input.input(type='email' name='email' id='email' value=user.email autocomplete='email' required)
+              .field
+                label.field__label(for='age') Age
+                input.input(type='number' name='age' id='age' value=p.age min='0' max='120' inputmode='numeric')
+              .field
+                label.field__label(for='phone') Phone
+                .input-affix
+                  span +91
+                  input.input(type='tel' name='phone' id='phone' value=p.phone autocomplete='tel-national' inputmode='tel')
+              .field.field--full
+                span.field__label#gender-label Gender
+                .segmented(role='radiogroup' aria-labelledby='gender-label')
+                  each g in ['Male', 'Female', 'Other']
+                    input(type='radio' name='gender' id=`gender-${g.toLowerCase()}` value=g checked=String(p.gender || '').toLowerCase() === g.toLowerCase())
+                    label(for=`gender-${g.toLowerCase()}`)= g
+                span.field__hint Used for the gap between donations: 90 days for men, 120 for women.
+              .field.field--full
+                label.field__label(for='street') Street
+                input.input(type='text' name='street' id='street' value=addr.street autocomplete='street-address')
+              .field
+                label.field__label(for='city') City
+                input.input(type='text' name='city' id='city' value=addr.city autocomplete='address-level2')
+              .field
+                label.field__label(for='state') State
+                input.input(type='text' name='state' id='state' value=addr.state autocomplete='address-level1')
+              .field
+                label.field__label(for='country') Country
+                input.input(type='text' name='country' id='country' value=addr.country autocomplete='country-name')
+              .field
+                label.field__label(for='postalCode') PIN
+                input.input(type='text' name='postalCode' id='postalCode' value=addr.postalCode autocomplete='postal-code' inputmode='numeric')
+              .field.field--full
+                label.field__label(for='website') Website
+                input.input(type='url' name='website' id='website' value=p.website autocomplete='url' placeholder='https://')
 
-  form(action='/account/delete' method='POST' onsubmit="return confirm('Are you sure you want to delete your account?');")
-    .form-group
-      p.offset-sm-3.col-md-7.pl-2 You can delete your account, but keep in mind this action is irreversible.
-      input(type='hidden' name='_csrf', value=_csrf)
-      .offset-sm-3.col-md-7.pl-2
-        button.btn.btn-danger(type='submit')
-          i.fas.fa-trash-alt.fa-sm.iconpadding
-          | Delete my account
+            .form-actions
+              button.dn-btn.dn-btn--red(type='submit' id='submitButton')
+                +icon('check')
+                span Save profile
+              span.field__hint Other donors see your name, blood group and city.
 
-  .pb-2.mt-2.mb-4.border-bottom
-    h3 Linked Accounts
-  .form-group
-    .offset-sm-3.col-md-7.pl-2
-      if user.google
-        p.mb-1: a.text-danger(href='/account/unlink/google') Unlink your Google account
-      else
-        p.mb-1: a(href='/auth/google') Link your Google account
-    //- .offset-sm-3.col-md-7.pl-2
-    //-   if user.facebook
-    //-     p.mb-1: a.text-danger(href='/account/unlink/facebook') Unlink your Facebook account
-    //-   else
-    //-     p.mb-1: a(href='/auth/facebook') Link your Facebook account
-    //-   if user.snapchat
-    //-     p.mb-1: a.text-danger(href='/account/unlink/snapchat') Unlink your Snapchat account
-    //-   else
-    //-     p.mb-1: a(href='/auth/snapchat') Link your Snapchat account
-    //- .offset-sm-3.col-md-7.pl-2
-    //-   if user.twitter
-    //-     p.mb-1: a.text-danger(href='/account/unlink/twitter') Unlink your Twitter account
-    //-   else
-    //-     p.mb-1: a(href='/auth/twitter') Link your Twitter account
-    //- .offset-sm-3.col-md-7.pl-2
-    //-   if user.github
-    //-     p.mb-1: a.text-danger(href='/account/unlink/github') Unlink your GitHub account
-    //-   else
-    //-     p.mb-1: a(href='/auth/github') Link your GitHub account
-    //- .offset-sm-3.col-md-7.pl-2
-    //-   if user.linkedin
-    //-     p.mb-1: a.text-danger(href='/account/unlink/linkedin') Unlink your LinkedIn account
-    //-   else
-    //-     p.mb-1: a(href='/auth/linkedin') Link your LinkedIn account
-    //- .offset-sm-3.col-md-7.pl-2
-    //-   if user.steam
-    //-     p.mb-1: a.text-danger(href='/account/unlink/steam') Unlink your Steam account
-    //-   else
-    //-     p.mb-1: a(href='/auth/steam') Link your Steam account
-    //- .offset-sm-3.col-md-7.pl-2
-    //-   if user.twitch
-    //-     p.mb-1: a.text-danger(href='/account/unlink/twitch') Unlink your Twitch account
-    //-   else
-    //-     p.mb-1: a(href='/auth/twitch') Link your Twitch account
-    //- .offset-sm-3.col-md-7.pl-2
-    //-   if user.quickbooks
-    //-     p.mb-1: a.text-danger(href='/account/unlink/quickbooks') Unlink your QuickBooks account
-    //-   else
-    //-     p.mb-1: a(href='/auth/quickbooks') Link your QuickBooks account
+        section#donations.panel.card-paper(data-reveal)
+          .panel__head
+            div
+              h2 Donation log
+              p Keep track of when you gave, so you know when you can give again.
+            span.tag= `${donations.length} logged`
+
+          if donations.length
+            ol.timeline
+              each d in donations
+                li.timeline__item
+                  svg.timeline__drop(viewBox='0 0 24 28' aria-hidden='true')
+                    use(href='#i-pin-drop')
+                  div
+                    strong= fmt(d.date)
+                    span= [d.kind || 'Whole blood', d.volume && d.volume.value ? `${d.volume.value} ${d.volume.unit || 'mL'}` : null, d.place].filter(Boolean).join(' · ')
+                  form(method='POST' action=`/account/donations/${d._id}/delete` data-confirm='Remove this donation from your log?')
+                    input(type='hidden' name='_csrf' value=_csrf)
+                    button.dn-btn.dn-btn--ghost.dn-btn--sm.dn-btn--square(type='submit' aria-label=`Remove donation from ${fmt(d.date)}` title='Remove')
+                      +icon('trash')
+          else
+            .empty
+              +bindu({ pose: 'still' })
+              h3 Nothing logged yet.
+              p Add your last donation and we will count down to the next one.
+
+          form.donation-form(action='/account/donations' method='POST')
+            input(type='hidden' name='_csrf' value=_csrf)
+            .field
+              label.field__label(for='donatedAt') Date
+              input.input(type='date' name='donatedAt' id='donatedAt' max=today required)
+            .field
+              label.field__label(for='kind') Type
+              select.input(name='kind' id='kind')
+                option(value='Whole blood') Whole blood
+                option(value='Platelets') Platelets
+                option(value='Plasma') Plasma
+            .field
+              label.field__label(for='volume') Volume
+              select.input(name='volume' id='volume')
+                option(value='350') 350 mL
+                option(value='450') 450 mL
+            .field
+              label.field__label(for='place') Where
+              input.input(type='text' name='place' id='place' maxlength='120' placeholder='Blood bank')
+            button.dn-btn.dn-btn--ink(type='submit')
+              +icon('plus')
+              span Log it
+
+        section#password.panel.card-paper(data-reveal)
+          .panel__head
+            div
+              h2 Change password
+              p At least 8 characters. A short sentence works well.
+          form(action='/account/password' method='POST')
+            input(type='hidden' name='_csrf', value=_csrf)
+            .form-grid
+              .field
+                label.field__label(for='password') New password
+                .input-wrap
+                  input.input(type='password' name='password' id='password' autocomplete='new-password' minlength='8', required)
+                  button.pw-toggle(type='button' aria-controls='password' aria-pressed='false' aria-label='Show password' data-pw-toggle)
+                    +icon('eye', 'icon-show')
+                    +icon('eye-off', 'icon-hide')
+                .pw-meter(data-pw-meter='password' aria-hidden='true')
+                  i
+                  i
+                  i
+                  i
+                span.pw-meter-label(aria-live='polite')
+              .field
+                label.field__label(for='confirmPassword') Confirm password
+                .input-wrap
+                  input.input(type='password' name='confirmPassword' id='confirmPassword' autocomplete='new-password' minlength='8', required)
+                  button.pw-toggle(type='button' aria-controls='confirmPassword' aria-pressed='false' aria-label='Show password' data-pw-toggle)
+                    +icon('eye', 'icon-show')
+                    +icon('eye-off', 'icon-hide')
+                span.match-hint(data-pw-match='password' data-pw-confirm='confirmPassword' aria-live='polite')
+            .form-actions
+              button.dn-btn.dn-btn--ink(type='submit')
+                +icon('lock')
+                span Change password
+
+        section#danger.panel.panel--danger.card-paper(data-reveal)
+          .panel__head
+            div
+              h2 Delete account
+              p This removes your donor card and your donation log. It cannot be undone.
+          form(action='/account/delete' method='POST' onsubmit="return confirm('Delete your Donato account? This cannot be undone.');")
+            input(type='hidden' name='_csrf', value=_csrf)
+            button.dn-btn.dn-btn--red(type='submit')
+              +icon('trash')
+              span Delete my account
 
   script.
-    document.addEventListener('DOMContentLoaded', function() {
-      const statusDiv = document.getElementById('locationStatus');
-      const submitButton = document.getElementById('submitButton');
+    document.addEventListener('DOMContentLoaded', function () {
+      var box = document.getElementById('locationStatus');
+      var text = box.querySelector('[data-loc-text]');
+      var button = box.querySelector('[data-loc-btn]');
+      var latitude = document.getElementById('latitude');
+      var longitude = document.getElementById('longitude');
 
-      function updateStatus(message, isSuccess = false) {
-        statusDiv.textContent = message;
+      function updateStatus(state, message) {
+        box.dataset.state = state;
+        text.textContent = message;
       }
-      //- var users = !{JSON.stringify(user).replace(/<\//g, "<\\/")}
-      //- console.log(users)
-      if ("geolocation" in navigator) {
-        navigator.geolocation.getCurrentPosition(function(position) {
-          const latitude = position.coords.latitude;
-          const longitude = position.coords.longitude;
 
-          document.getElementById('latitude').value = latitude;
-          document.getElementById('longitude').value = longitude;
-
-          updateStatus(`Location obtained: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`, true);
-          setTimeout(() => {
-            statusDiv.classList.add('d-none');
-          }, 5000);
-          submitButton.disabled = false;
-
-        }, function(error) {
-          let errorMessage;
-          switch(error.code) {
-            case error.PERMISSION_DENIED:
-              errorMessage = "Location permission denied";
-              break;
-            case error.POSITION_UNAVAILABLE:
-              errorMessage = "Location information unavailable";
-              break;
-            case error.TIMEOUT:
-              errorMessage = "Location request timed out";
-              break;
-            default:
-              errorMessage = "An unknown error occurred";
-          }
-          updateStatus(`Error: ${errorMessage}`);
+      function locate() {
+        if (!('geolocation' in navigator)) {
+          updateStatus('error', 'This browser cannot share a location. Donor distances will be missing.');
+          return;
+        }
+        updateStatus('busy', 'Asking your browser for your location...');
+        button.disabled = true;
+        navigator.geolocation.getCurrentPosition(function (position) {
+          latitude.value = position.coords.latitude;
+          longitude.value = position.coords.longitude;
+          updateStatus('ok', 'Location ready (' + position.coords.latitude.toFixed(3) + ', ' + position.coords.longitude.toFixed(3) + '). Save your profile to keep it.');
+          button.disabled = false;
+        }, function (error) {
+          var messages = {
+            1: 'Location permission was denied. You can still save, and your last saved location stays.',
+            2: 'Your location is not available right now.',
+            3: 'Finding your location took too long. Try again.'
+          };
+          updateStatus('error', messages[error.code] || 'Something went wrong while getting your location.');
+          button.disabled = false;
         }, {
           enableHighAccuracy: true,
-          timeout: 5000,
+          timeout: 10000,
           maximumAge: 0
         });
-        } else {
-          updateStatus("Geolocation is not supported by this browser");
-        }
+      }
 
-    })
+      button.addEventListener('click', locate);
+      if (box.dataset.hasLocation !== '1') locate();
+    });

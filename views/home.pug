@@ -1,197 +1,415 @@
 extends layout
 
+block vars
+  - var page = 'home'
+  - var description = 'Donato finds blood donors near you. Match by blood type, see who is closest first and chat before you meet at a blood bank.'
+
 block content
-  style.
-    /* Prevent scrollbars and overflow */
-    html, body {
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      margin: 0;
-      padding: 0;
-    }
-    body {
-      font-family: 'Poppins', sans-serif;
-      background-color: #F46F6F0D;
-      color: #333;
-      text-align: center;
-      position: relative;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
-    
-    /* Spline Viewer Container - Full Page Background */
-    .spline-container {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      z-index: 0;
-      pointer-events: none;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      background: none;
-    }
+  -
+    var types = bloodTypes.list
+    var myType = user && user.profile ? user.profile.bloodGroup : null
+    var me = myType ? bloodTypes.byId[myType] : null
+    var picked = bloodTypes.byId[myType || 'O-']
+    var today = new Date().toISOString().slice(0, 10)
+    var questions = [
+      { name: 'age', text: 'I am between 18 and 65', hint: 'The age range for whole-blood donors in India.' },
+      { name: 'weight', text: 'I weigh at least 45 kg', hint: 'Under 55 kg you will usually give a smaller 350 ml bag.' },
+      { name: 'well', text: 'I feel well today', hint: 'No fever, cold or infection right now.' },
+      { name: 'ink', text: 'No new tattoo or piercing in 12 months', hint: 'A recent one means waiting a year.' }
+    ]
 
-    /* Spline Viewer Customization */
-    spline-viewer {
-      width: 100% !important;
-      height: 100% !important;
-      object-fit: cover !important;
-      background: transparent !important;
-      transform: none !important;
-    }
+  //- first visit only: a drop falls and floods the screen
+  .intro(aria-hidden='true' data-intro)
+    .intro__splash
+    svg.intro__drop(viewBox='0 0 64 72')
+      path(d='M32 3C36 13 59 30 59 46C59 60 47 69 32 69C17 69 5 60 5 46C5 30 28 13 32 3Z' fill='#DB3024' stroke='#F0ECE6' stroke-width='3' stroke-linejoin='round')
+      path(d='M14 42C15 34 19 27 24 23' fill='none' stroke='#fff' stroke-width='4.5' stroke-linecap='round')
+    .intro__word रक्तदान · DONATO
 
-    /* Hide Spline watermark */
-    spline-viewer::part(logo) {
-      display: none !important;
-    }
-    .spline-viewer [part="logo"], .spline-viewer .logo, .spline-viewer .watermark, [class*='spline'][class*='watermark'], [class*='spline'][class*='logo'] {
-      display: none !important;
-    }
-    
-    /* Navbar always on top */
-    .navbar {
-      z-index: 10 !important;
-      position: relative;
-    }
-    
-    /* Hero Section - Centered in viewport */
-    .hero {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 2;
-      width: 100vw;
-      max-width: 100vw;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      padding: 0 10vw;
-      text-align: center;
-    }
-    
-    .new-badge {
-      display: inline-block;
-      background-color: #F46F6F;
-      color: white;
-      padding: 5px 12px;
-      border-radius: 20px;
-      font-size: 14px;
-      font-weight: bold;
-      margin-bottom: 1rem;
-    }
-    
-    h1 {
-      font-size: 4.5rem;
-      margin: 1rem 0;
-      color: #F46F6F;
-      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    }
-    
-    .tagline {
-      font-size: 1.5rem;
-      margin-bottom: 2rem;
-      color: #666;
-      max-width: 600px;
-    }
-    
-    /* Buttons */
-    .cta-buttons {
-      display: flex;
-      justify-content: center;
-      gap: 1rem;
-      margin-top: 2rem;
-    }
-    
-    .btn {
-      padding: 12px 30px;
-      border-radius: 30px;
-      font-weight: bold;
-      text-decoration: none;
-      transition: all 0.3s ease;
-      cursor: pointer;
-      z-index: 2;
-    }
-    
-    .btn-primary {
-      background-color: #F46F6F;
-      color: white;
-      border: none;
-    }
-    
-    .btn-secondary {
-      background-color: transparent;
-      color: #F46F6F;
-      border: 2px solid #F46F6F;
-    }
-    
-    .btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 5px 15px rgba(244, 111, 111, 0.2);
-    }
+  //- ---------------------------------------------------------------- hero
+  section.hero(data-hero aria-labelledby='hero-title')
+    .hero__grid
+    .hero__lines
+    p.hero__word(aria-hidden='true')
+      each ch, i in 'DONATO'.split('')
+        span.char(style=`--i:${i}; --d:250ms`)= ch
+    .hero__ghost(aria-hidden='true') DONATO
 
-  .spline-container
-    script(type="module" src="https://unpkg.com/@splinetool/viewer/build/spline-viewer.js")
-    spline-viewer(
-      url="https://prod.spline.design/Xg5ob7muFX-xqvoL/scene.splinecode"
-      background="transparent"
-      events-target="global"
-    )
+    ul.hero__vitals(aria-label='Live readout')
+      li.tag(data-enter='left' style='--d:600ms')
+        svg.vital-ecg(aria-hidden='true' focusable='false' fill='none' stroke='currentColor' stroke-linecap='round' stroke-linejoin='round')
+          use(href='#i-ecg')
+        span
+          span(data-bpm) 72
+          |  BPM
+      li.tag(data-enter='left' style='--d:680ms')
+        span.deva(lang='hi') रक्त
+        span TYPE #{me ? me.label : '?'}
+      li.tag(data-enter='left' style='--d:760ms')
+        span.deva(lang='hi') दाता
+        span NEAREST FIRST
 
-  .hero
-    span.new-badge New
-    h1 Donato
-    p.tagline Connecting blood donors with those in need
-    
-    .cta-buttons
-      a.btn.btn-primary(href="/signup") Get Started
-      a.btn.btn-secondary(href="/about") Learn More
+    .hero__deva(aria-hidden='true' data-enter style='--d:800ms')
+      span.hero__deva-small BLOOD · DONATION
+      p.hero__deva-big
+        span रक्त
+        span दान
 
-  script.
-    document.addEventListener('DOMContentLoaded', () => {
-      const viewer = document.querySelector('spline-viewer');
+    .hero__stage
+      canvas.hero__disc(data-disc aria-hidden='true')
+      .hero__disc-fallback(aria-hidden='true')
+      button.hero__mascot(type='button' data-enter='pop' style='--d:420ms' aria-label='Poke Bindu, the Donato mascot' data-mascot)
+        +bindu({ pose: 'wave' })
+      span.sticker.sticker--plasma.hero__hint(data-enter style='--d:1500ms' aria-hidden='true') Poke me
 
-      function removeSplineWatermark() {
-        if (viewer && viewer.shadowRoot) {
-          const tryRemove = () => {
-            const logo = viewer.shadowRoot.querySelector('[part="logo"], .logo, .watermark');
-            if (logo) logo.remove();
-          };
-          // Initial try
-          tryRemove();
-          // Observe for future changes
-          const observer = new MutationObserver(tryRemove);
-          observer.observe(viewer.shadowRoot, { childList: true, subtree: true });
-        }
-        // Also try in the main DOM
-        document.querySelectorAll('[part="logo"], .logo, .watermark').forEach(el => el.remove());
-      }
+    .hero__callout.card-paper(data-enter='card' style='--d:900ms')
+      h1#hero-title Blood, found next door.
+      p Donato matches you with donors of your blood type, closest first, so you can talk before you meet at a blood bank.
+      .hero__actions
+        if !user
+          a.dn-btn.dn-btn--red(href='/signup')
+            span Become a donor
+            span.dn-btn__bubble
+              +icon('arrow-up-right')
+          a.link-arrow(href='/donors')
+            | Find donors
+            +icon('arrow-right')
+        else if !myType
+          a.dn-btn.dn-btn--red(href='/account#profile')
+            span Add your blood group
+            span.dn-btn__bubble
+              +icon('arrow-up-right')
+          a.link-arrow(href='/donors')
+            | Find donors
+            +icon('arrow-right')
+        else
+          a.dn-btn.dn-btn--red(href='/donors')
+            span See #{me.label} donors
+            span.dn-btn__bubble
+              +icon('arrow-up-right')
+          a.link-arrow(href='/chat')
+            | Open chats
+            +icon('arrow-right')
 
-      // Try immediately and after a short delay
-      removeSplineWatermark();
-      setTimeout(removeSplineWatermark, 1000);
-      setTimeout(removeSplineWatermark, 2000);
-      setTimeout(removeSplineWatermark, 3000);
-    });
+    .hero__spec.card-ink(data-enter='card-r' style='--d:1000ms')
+      small OUR MASCOT
+      span.hero__spec-name
+        | BINDU
+        span.deva(lang='hi') बिंदु
+      small ONE DROP / TWO ARMS / ZERO NEEDLE FEAR
 
-  // Custom overlay to cover Spline watermark (must be inside block content)
-  div.spline-watermark-cover
-  style.
-    .spline-watermark-cover {
-      position: fixed;
-      right: 18px;
-      bottom: 18px;
-      width: 160px;
-      height: 48px;
-      background: #fff;
-      border-radius: 16px;
-      z-index: 1000;
-      pointer-events: none;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-    }
+  //- ---------------------------------------------------------------- tapes
+  .tapes(aria-hidden='true')
+    .tape.tape--red(data-marquee)
+      .tape__track
+        each g in [0, 1]
+          .tape__group
+            each t in types
+              span.tape__item= t.label
+              +star()
+    .tape.tape--ink.tape--reverse(data-marquee)
+      .tape__track(style='--dur:52s')
+        each g in [0, 1]
+          .tape__group
+            span.tape__item.deva(lang='hi') रक्तदान महादान
+            +star()
+            span.tape__item ONE BAG, UP TO THREE LIVES
+            +star()
+            span.tape__item.outline-text NEAREST FIRST
+            +star()
+            span.tape__item.deva(lang='hi') हर बूँद क़ीमती
+            +star()
+
+  //- ---------------------------------------------------------------- steps
+  section.section.steps(aria-labelledby='steps-title')
+    .wrap
+      .section-head
+        div
+          h2.display-l#steps-title(data-split) Three steps, then a cup of juice.
+        p.lead(data-reveal) No phone trees and no forwarded messages. Just the people near you who can actually help.
+
+      .steps__grid
+        article.step-card(data-reveal='deal' style='--i:0; --r:-1.6deg')
+          .step-card__screen(style='--c: var(--frost)')
+            .mini-pass
+              .mini-pass__top
+                +logoMark()
+                span DONOR PASS
+              .mini-pass__type O+
+              .mini-pass__line
+              .mini-pass__line
+              .mini-pass__stamp
+                +icon('check')
+                | VERIFIED
+          .step-card__body
+            .step-card__no
+              span 01 / 03
+              span PROFILE
+            h3 Make your donor card
+            p Add your blood group and share your location once. That is your card, and it is how the right people find you.
+
+        article.step-card(data-reveal='deal' style='--i:1; --r:1.3deg')
+          .step-card__screen(style='--c: var(--plasma)')
+            .mini-radar
+              span.mini-radar__ring(style='--inset: 14%')
+              span.mini-radar__ring(style='--inset: 30%')
+              span.mini-radar__sweep
+              span.mini-radar__me
+              span.mini-radar__pin(style='--x: 66%; --y: 34%')
+                svg(viewBox='0 0 24 28')
+                  use(href='#i-pin-drop')
+              span.mini-radar__pin(style='--x: 30%; --y: 62%; --delay: .5s')
+                svg(viewBox='0 0 24 28')
+                  use(href='#i-pin-drop')
+              span.mini-radar__pin(style='--x: 74%; --y: 74%; --delay: 1s')
+                svg(viewBox='0 0 24 28')
+                  use(href='#i-pin-drop')
+            .mini-radar-tags
+              span.sticker(style='left: 9%; top: 14%; --rot: -8deg') 1.2 KM
+              span.sticker.sticker--red(style='right: 8%; bottom: 12%; --rot: 6deg') 3.8 KM
+          .step-card__body
+            .step-card__no
+              span 02 / 03
+              span MATCH
+            h3 See who is close
+            p Donors with your blood type, nearest first. Need more options? Widen it to every type that can give to you.
+
+        article.step-card(data-reveal='deal' style='--i:2; --r:-.7deg')
+          .step-card__screen(style='--c: var(--volt)')
+            .mini-chat
+              .mini-chat__msg Can you come to the blood bank at 10?
+              .mini-chat__msg.mini-chat__msg--me On my way. I am O+ too.
+              .mini-chat__typing
+                i
+                i
+                i
+          .step-card__body
+            .step-card__no
+              span 03 / 03
+              span MEET
+            h3 Talk, then meet at the bank
+            p Agree on a time in the chat. The blood bank does the needle part, and usually the juice.
+
+  //- ---------------------------------------------------------------- blood types rail
+  section.types#types(data-scene='rail' aria-labelledby='types-title')
+    .types__sticky
+      .types__track(data-rail-track)
+        .types__intro
+          div
+            h2#types-title(data-split) Eight types. One pulse.
+            p.lead Your blood type decides who you can help. Here is who fits whom for red cells, in one long scroll.
+          span.types__cue
+            | Keep scrolling
+            +icon('arrow-right')
+        each t in types
+          article.type-panel(data-type=t.slug data-panel aria-label=`${t.label} blood type`)
+            div
+              p.type-panel__no= t.no
+              span.type-panel__kicker= t.kicker
+            p.type-panel__ghost(aria-hidden='true')= `${t.abo} ${t.rh === 'Positive' ? 'POS' : 'NEG'}`
+            .type-panel__drop
+              +typeDrop(t)
+            p.type-panel__line= t.line
+            .type-panel__spec
+              h3= t.label
+              span.type-panel__spec-kicker No.#{t.no}/08 · Rh #{t.rh.toLowerCase()}
+              dl.spec
+                dt Gives to
+                dd
+                  .type-dots
+                    each id in t.givesTo
+                      span.type-badge(data-type=bloodTypes.slug(id))= bloodTypes.label(id)
+                dt Takes from
+                dd
+                  .type-dots
+                    each id in t.receivesFrom
+                      span.type-badge(data-type=bloodTypes.slug(id))= bloodTypes.label(id)
+                dt Plasma to
+                dd
+                  if t.plasmaTo.length === 4
+                    | Every type
+                  else
+                    each g, gi in t.plasmaTo
+                      if gi
+                        |  + 
+                      b.abo= g
+                    = t.plasmaTo.length === 1 ? ' group' : ' groups'
+                dt Rarity
+                dd
+                  span.meter(aria-hidden='true')
+                    each n in [1, 2, 3, 4, 5]
+                      i(class=n <= t.meter ? 'on' : undefined)
+                  |  #{t.rarity}
+      .types__hud(aria-hidden='true')
+        span(data-rail-count) 00 / 08
+        span.types__bar
+          i
+        span SCROLL
+
+  //- ---------------------------------------------------------------- compatibility checker
+  section.section.match#match(aria-labelledby='match-title' data-match data-my-type=myType || '')
+    .wrap.match__layout
+      .match__intro
+        h2.display-m#match-title(data-split) Who fits whom?
+        p.lead(data-reveal) Tap a blood type to see who it can give red cells to, and who it can take them from.
+        .match__picker(role='group' aria-label='Choose a blood type' data-reveal)
+          each t in types
+            button.match__pick(type='button' data-type=t.slug data-id=t.id aria-pressed=picked.id === t.id ? 'true' : 'false')
+              = t.label
+              if myType === t.id
+                span.sticker.sticker--plasma.match__you YOU
+
+      .match__board.card-paper(data-reveal='scale')
+        .match__headline
+          span.type-badge.type-badge--xl(data-match-badge data-type=picked.slug)= picked.label
+          div
+            h3(data-match-title)= `${picked.label} · ${picked.kicker}`
+            p(data-match-sub)= `Gives to ${picked.givesTo.length} of 8 types. Takes from ${picked.receivesFrom.length}.`
+        .match__row
+          .match__row-head
+            span Gives red cells to
+            strong(data-match-give-count)= `${picked.givesTo.length} / 8`
+          .match__chips(data-match-give)
+            each t, i in types
+              span.match__chip(data-type=t.slug data-id=t.id style=`--i:${i}` class=picked.givesTo.indexOf(t.id) !== -1 ? 'is-on' : undefined)= t.label
+        .match__row
+          .match__row-head
+            span Takes red cells from
+            strong(data-match-take-count)= `${picked.receivesFrom.length} / 8`
+          .match__chips(data-match-take)
+            each t, i in types
+              span.match__chip(data-type=t.slug data-id=t.id style=`--i:${i}` class=picked.receivesFrom.indexOf(t.id) !== -1 ? 'is-on' : undefined)= t.label
+        p.match__note
+          +icon('info')
+          span Plasma works the other way round: AB plasma suits everyone. Hospitals still cross-match every unit before a transfusion.
+    script#bloodTypesData(type='application/json')!= JSON.stringify(bloodTypes.client).replace(/</g, '\\u003c')
+
+  //- ---------------------------------------------------------------- macro scene
+  section.macro(data-scene='macro' aria-labelledby='macro-title')
+    .macro__sticky
+      .macro__head
+        h2#macro-title Nothing replaces you.
+        p Blood cannot be made in a lab. Every bag in every hospital came from someone who showed up.
+      svg.macro__leader(aria-hidden='true' focusable='false')
+        line(x1='24%' y1='80%' x2='50%' y2='50%' pathLength='1' style='--at:.12')
+        line(x1='76%' y1='26%' x2='50%' y2='50%' pathLength='1' style='--at:.30')
+        line(x1='80%' y1='54%' x2='50%' y2='50%' pathLength='1' style='--at:.48')
+        line(x1='46%' y1='86%' x2='50%' y2='50%' pathLength='1' style='--at:.64')
+      .macro__cell(aria-hidden='true')
+        svg(viewBox='0 0 400 400' focusable='false')
+          defs
+            pattern#rbcDots(width='9' height='9' patternUnits='userSpaceOnUse')
+              circle(cx='4.5' cy='4.5' r='1.6' fill='#191A2C' opacity='.28')
+            clipPath#rbcClip
+              circle(cx='200' cy='200' r='190')
+          circle(cx='200' cy='200' r='190' fill='#DB3024')
+          circle(cx='200' cy='200' r='132' fill='#B3241B')
+          circle(cx='200' cy='200' r='132' fill='url(#rbcDots)')
+          circle(cx='190' cy='188' r='92' fill='#C92B20')
+          path(d='M70 170A134 134 0 0 1 168 66' fill='none' stroke='#fff' stroke-width='16' stroke-linecap='round' opacity='.9')
+          circle(cx='62' cy='206' r='8' fill='#fff' opacity='.9')
+          g(clip-path='url(#rbcClip)' fill='#191A2C')
+            rect(x='0' y='300' width='400' height='6')
+            rect(x='0' y='322' width='400' height='8')
+            rect(x='0' y='344' width='400' height='10')
+            rect(x='0' y='366' width='400' height='12')
+            rect(x='0' y='388' width='400' height='14')
+          circle(cx='200' cy='200' r='190' fill='none' stroke='#F0ECE6' stroke-width='3' stroke-dasharray='2 10' opacity='.5')
+      .macro__callouts
+        .macro__callout.macro__callout--1
+          strong 10 min
+          span The needle part. The whole visit, snacks included, takes about an hour.
+        .macro__callout.macro__callout--2
+          strong Up to 3
+          span One bag is split into red cells, plasma and platelets, so it can help three people.
+        .macro__callout.macro__callout--3
+          strong 24 hrs
+          span Your plasma is back within a day. Red cells take four to six weeks.
+        .macro__callout.macro__callout--4
+          strong 90 / 120
+          span Minimum days between whole-blood donations in India, for men and for women.
+
+  //- ---------------------------------------------------------------- eligibility check
+  section.section.elig#check(aria-labelledby='check-title' data-elig)
+    .wrap.elig__layout
+      .elig__intro
+        h2.display-m#check-title(data-split) Can I give today?
+        p.lead(data-reveal) Four questions and one date. It takes about ten seconds.
+        .elig__mascot(data-reveal='scale')
+          +bindu({ pose: 'still' })
+        small(data-reveal) Based on India's NBTC donor guidelines. The blood bank always does a short health check before you give.
+
+      form.elig__card.card-paper(data-reveal='scale' novalidate data-elig-form)
+        each q in questions
+          .elig__q
+            div
+              p(id=`q-${q.name}`)= q.text
+              small= q.hint
+            .segmented(role='radiogroup' aria-labelledby=`q-${q.name}`)
+              input(type='radio' name=q.name id=`${q.name}-y` value='yes')
+              label(for=`${q.name}-y`) Yes
+              input(type='radio' name=q.name id=`${q.name}-n` value='no')
+              label(for=`${q.name}-n`) No
+        .elig__dates
+          .field
+            label.field__label(for='elig-last') Last donation (optional)
+            input.input#elig-last(type='date' name='last' max=today)
+          .field
+            span.field__label#gap-label Gap between donations
+            .segmented(role='radiogroup' aria-labelledby='gap-label')
+              - var isFemale = Boolean(user) && String(user.profile.gender || '').toLowerCase() === 'female'
+              input#gap-m(type='radio' name='gap' value='90' checked=!isFemale)
+              label(for='gap-m') Men · 90 days
+              input#gap-f(type='radio' name='gap' value='120' checked=isFemale)
+              label(for='gap-f') Women · 120 days
+        .elig__result(data-elig-result data-state='idle' aria-live='polite')
+          div
+            h3(data-elig-title) Answer the four questions.
+            p(data-elig-text) Bindu is waiting to see how it goes.
+          .countdown(data-countdown hidden)
+            div
+              strong(data-cd-d) 00
+              span Days
+            div
+              strong(data-cd-h) 00
+              span Hrs
+            div
+              strong(data-cd-m) 00
+              span Min
+
+  //- ---------------------------------------------------------------- final call to action
+  section.section.final(aria-labelledby='final-title')
+    .wrap.final__layout
+      .final__copy
+        h2#final-title(data-split) Be someone's type.
+        p(data-reveal) Somewhere near you, someone shares your blood type and will need it one day. Put yourself on the map before that day comes.
+        .hero__actions(data-reveal)
+          if !user
+            a.dn-btn.dn-btn--ink.dn-btn--lg(href='/signup')
+              span Join Donato
+              span.dn-btn__bubble
+                +icon('arrow-up-right')
+            a.dn-btn.dn-btn--bone.dn-btn--lg(href='/login') I have an account
+          else if !myType
+            a.dn-btn.dn-btn--ink.dn-btn--lg(href='/account#profile')
+              span Add your blood group
+              span.dn-btn__bubble
+                +icon('arrow-up-right')
+          else
+            a.dn-btn.dn-btn--ink.dn-btn--lg(href='/donors')
+              span Find #{me.label} donors
+              span.dn-btn__bubble
+                +icon('arrow-up-right')
+            a.dn-btn.dn-btn--bone.dn-btn--lg(href='/account#donations') Log a donation
+      .final__art(data-reveal='scale')
+        .final__circle
+          +bindu({ pose: 'wave' })
+        a.burst.final__burst(href=user ? '/donors' : '/signup' aria-label=user ? 'Find donors' : 'Join Donato')
+          svg.burst__ring(viewBox='0 0 100 100' aria-hidden='true' focusable='false')
+            defs
+              path#burstPath(d='M50 50m-39 0a39 39 0 1 1 78 0a39 39 0 1 1-78 0')
+            text
+              textPath(href='#burstPath') रक्तदान · GIVE BLOOD · SAVE A LIFE ·
+          span.burst__core
+            +icon('drop')
+            | #{user ? 'Find' : 'Join'}

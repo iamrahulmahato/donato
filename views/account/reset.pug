@@ -1,19 +1,45 @@
 extends ../layout
 
+block vars
+  - var page = 'auth'
+
 block content
-  .pb-2.mt-2.mb-4.border-bottom
-    h3 Reset Password
-  form(method='POST')
-    input(type='hidden', name='_csrf', value=_csrf)
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='password') New Password
-      .col-md-7
-        input.form-control(type='password', name='password', id='password', placeholder='New password', autofocus, autocomplete='new-password', minlength='8', required)
-    .form-group.row
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='confirm') Confirm Password
-      .col-md-7
-        input.form-control(type='password', name='confirm', id='confirm', placeholder='Confirm password', autocomplete='new-password', minlength='8', required)
-    .form-group.offset-sm-3.col-md-7.pl-2
-      button.btn.btn-primary.btn-reset(type='submit')
-        i.far.fa-keyboard.fa-sm
-        | Change Password
+  section.auth
+    .auth__side
+      .auth__card
+        .auth__peek(aria-hidden='true')
+          +bindu({ pose: 'still' })
+        .card-paper(data-reveal='scale')
+          h1 Pick a new password.
+          p.muted Make it at least 8 characters. Longer is better.
+          form(method='POST')
+            input(type='hidden', name='_csrf', value=_csrf)
+            .field
+              label.field__label(for='password') New password
+              .input-wrap
+                input.input(type='password', name='password', id='password', placeholder='New password', autofocus, autocomplete='new-password', minlength='8', required)
+                button.pw-toggle(type='button' aria-controls='password' aria-pressed='false' aria-label='Show password' data-pw-toggle)
+                  +icon('eye', 'icon-show')
+                  +icon('eye-off', 'icon-hide')
+              .pw-meter(data-pw-meter='password' aria-hidden='true')
+                i
+                i
+                i
+                i
+              span.pw-meter-label(aria-live='polite')
+            .field
+              label.field__label(for='confirm') Confirm password
+              .input-wrap
+                input.input(type='password', name='confirm', id='confirm', placeholder='Type it again', autocomplete='new-password', minlength='8', required)
+                button.pw-toggle(type='button' aria-controls='confirm' aria-pressed='false' aria-label='Show password' data-pw-toggle)
+                  +icon('eye', 'icon-show')
+                  +icon('eye-off', 'icon-hide')
+              span.match-hint(data-pw-match='password' data-pw-confirm='confirm' aria-live='polite')
+            button.dn-btn.dn-btn--red.dn-btn--lg.dn-btn--block.btn-reset(type='submit')
+              +icon('lock')
+              span Change password
+
+    .auth__art(style='--art: var(--thorn)' aria-hidden='true')
+      .auth__art-word FRESH
+      .auth__bubble.bubble(data-auth-bubble data-default='New password, who dis?' data-cover='Not looking!' data-peek='Ooh, nice one.') New password, who dis?
+      +bindu({ pose: 'wave', attrs: { 'data-auth-mascot': '' } })

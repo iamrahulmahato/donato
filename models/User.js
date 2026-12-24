@@ -102,16 +102,18 @@ userSchema.methods.comparePassword = async function comparePassword(candidatePas
 
 /**
  * Helper method for getting user's gravatar.
+ * `fallback` is Gravatar's default image for people without one ('retro', 'blank', ...).
  */
-userSchema.methods.gravatar = function gravatar(size) {
+userSchema.methods.gravatar = function gravatar(size, fallback = 'retro') {
   if (!size) {
     size = 200;
   }
+  const d = encodeURIComponent(fallback);
   if (!this.email) {
-    return `https://gravatar.com/avatar/00000000000000000000000000000000?s=${size}&d=retro`;
+    return `https://gravatar.com/avatar/00000000000000000000000000000000?s=${size}&d=${d}`;
   }
   const md5 = crypto.createHash('md5').update(this.email).digest('hex');
-  return `https://gravatar.com/avatar/${md5}?s=${size}&d=retro`;
+  return `https://gravatar.com/avatar/${md5}?s=${size}&d=${d}`;
 };
 
 const User = mongoose.model('User', userSchema);

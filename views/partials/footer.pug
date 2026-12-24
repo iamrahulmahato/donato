@@ -1,12 +1,45 @@
-//- footer.mt-auto.py-3.bg-light
-//-   .container.d-flex.justify-content-between
-//-     span © 2025 BloodMate, Inc. All Rights Reserved
-//-     //- ul.mb-0
-//-     //-   li.list-inline-item
-//-     //-     a(href='https://github.com/sahat/hackathon-starter') GitHub Project
-//-     //-   li.list-inline-item
-//-     //-     a(href='https://github.com/sahat/hackathon-starter/issues') Issues
-//-     //-   li.list-inline-item
-//-     //-     a(href='/privacy-policy.html') Privacy Policy
-//-     //-   li.list-inline-item
-//-     //-     a(href='/terms-of-use.html') Terms of Use
+footer.site-footer(data-scene='footer')
+  .wrap
+    .site-footer__top
+      .site-footer__pitch
+        h2
+          | Blood, found nearby.
+          span.deva(lang='hi') रक्तदान महादान
+        p One donation can help up to three people. Donato helps the right donor find you first.
+      .site-footer__cols
+        div
+          .site-footer__title Platform
+          ul
+            li: a(href='/donors') Find donors
+            li: a(href='/#types') Blood types
+            li: a(href='/#check') Can I donate?
+            if user
+              li: a(href='/messages') Messages
+        div
+          .site-footer__title Account
+          ul
+            if user
+              li: a(href='/account') My donor card
+              li: a(href='/account#donations') Donation log
+              li: a(href='/logout') Log out
+            else
+              li: a(href='/signup') Become a donor
+              li: a(href='/login') Log in
+              li: a(href='/forgot') Forgot password
+        div
+          .site-footer__title Donato
+          ul
+            li: a(href='/about') About us
+            li: a(href='/privacy-policy.html') Privacy
+            li: a(href='/terms-of-use.html') Terms
+
+    .site-footer__word(aria-hidden='true') DONATO
+
+    .site-footer__bottom
+      span © #{new Date().getFullYear()} Donato
+      span.deva(lang='hi') रक्तदान महादान
+      span Made by Srajan, Tanmay, Prince, Adnan &amp; Rahul
+      button.to-top(type='button' data-to-top)
+        span Back to top
+        span
+          +icon('arrow-up')

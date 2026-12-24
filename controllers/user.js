@@ -7,8 +7,18 @@ const validator = require('validator');
 const mailChecker = require('mailchecker');
 const User = require('../models/User');
 const Donation = require('../models/Donation');
+const bloodTypes = require('../config/bloodTypes');
 
 const randomBytesAsync = promisify(crypto.randomBytes);
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const GENDERS = ['Male', 'Female', 'Other'];
+const DONATION_KINDS = ['Whole blood', 'Platelets', 'Plasma'];
+
+// Older accounts stored gender in lowercase ("male"), so compare without case.
+const normalizeGender = (value) => GENDERS.find((g) => g.toLowerCase() === String(value || '').toLowerCase());
+// Minimum gap between whole-blood donations (NBTC, India): 90 days for men, 120 for women.
+const donationGapDays = (gender) => (normalizeGender(gender) === 'Male' ? 90 : 120);
 
 /**
  * Helper Function to Send Mail.
@@ -174,13 +184,96 @@ exports.getAccount = async (req, res, next) => {
   try {
     const donations = await Donation.find({
       user: req.user.id
-    });
+    }).lean();
+    donations.forEach((d) => { d.date = d.donatedAt || d.createdAt; });
+    donations.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    const gapDays = donationGapDays(req.user.profile.gender);
+    let eligibility = null;
+    if (donations.length) {
+      const last = new Date(donations[0].date);
+      const nextDate = new Date(last.getTime() + gapDays * DAY_MS);
+      eligibility = {
+        last,
+        next: nextDate,
+        gapDays,
+        daysLeft: Math.max(0, Math.ceil((nextDate.getTime() - Date.now()) / DAY_MS)),
+        progress: Math.min(1, Math.max(0, (Date.now() - last.getTime()) / (gapDays * DAY_MS)))
+      };
+    }
+    const totalVolume = donations.reduce((sum, d) => sum + ((d.volume && d.volume.value) || 0), 0);
+
     res.render('account/profile', {
       title: 'Account Management',
       donations,
+      eligibility,
+      gapDays,
+      totalVolume
     });
   } catch (error) {
     next(error);
+  }
+};
+
+/**
+ * POST /account/donations
+ * Log a donation in the user's history.
+ */
+exports.postDonation = async (req, res, next) => {
+  const validationErrors = [];
+  const date = req.body.donatedAt ? new Date(req.body.donatedAt) : null;
+  if (!date || Number.isNaN(date.getTime())) {
+    validationErrors.push({ msg: 'Please pick the date you donated.' });
+  } else if (date.getTime() > Date.now() + DAY_MS) {
+    validationErrors.push({ msg: 'That date is in the future.' });
+  } else if (date.getFullYear() < 1950) {
+    validationErrors.push({ msg: 'Please pick a date after 1950.' });
+  }
+
+  const volume = parseInt(req.body.volume, 10);
+  if (req.body.volume && (!Number.isFinite(volume) || volume < 50 || volume > 1000)) {
+    validationErrors.push({ msg: 'Volume should be between 50 and 1000 mL.' });
+  }
+
+  if (validationErrors.length) {
+    req.flash('errors', validationErrors);
+    return res.redirect('/account#donations');
+  }
+
+  try {
+    await Donation.create({
+      user: req.user.id,
+      donatedAt: date,
+      kind: DONATION_KINDS.includes(req.body.kind) ? req.body.kind : 'Whole blood',
+      volume: { value: Number.isFinite(volume) ? volume : 350, unit: 'mL' },
+      place: String(req.body.place || '').slice(0, 120)
+    });
+    req.flash('success', { msg: 'Donation logged. Thank you for giving!' });
+    res.redirect('/account#donations');
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * POST /account/donations/:id/delete
+ * Remove a donation from the user's history.
+ */
+exports.postDeleteDonation = async (req, res, next) => {
+  if (!validator.isMongoId(String(req.params.id))) {
+    req.flash('errors', { msg: 'That donation could not be found.' });
+    return res.redirect('/account#donations');
+  }
+  try {
+    const result = await Donation.deleteOne({ _id: req.params.id, user: req.user.id });
+    if (result.deletedCount) {
+      req.flash('info', { msg: 'Donation removed from your history.' });
+    } else {
+      req.flash('errors', { msg: 'That donation could not be found.' });
+    }
+    res.redirect('/account#donations');
+  } catch (err) {
+    next(err);
   }
 };
 
@@ -190,7 +283,10 @@ exports.getAccount = async (req, res, next) => {
  */
 exports.postUpdateProfile = async (req, res, next) => {
   const validationErrors = [];
-  if (!validator.isEmail(req.body.email)) validationErrors.push({ msg: 'Please enter a valid email address.' });
+  if (!validator.isEmail(req.body.email || '')) validationErrors.push({ msg: 'Please enter a valid email address.' });
+  const age = req.body.age === undefined || req.body.age === '' ? null : Number(req.body.age);
+  if (age !== null && (!Number.isInteger(age) || age < 0 || age > 120)) validationErrors.push({ msg: 'Please enter a valid age.' });
+  if (req.body.bloodGroup && !bloodTypes.isValid(req.body.bloodGroup)) validationErrors.push({ msg: 'Please choose a valid blood group.' });
 
   if (validationErrors.length) {
     req.flash('errors', validationErrors);
@@ -203,13 +299,21 @@ exports.postUpdateProfile = async (req, res, next) => {
     user.onboarded = true;
     user.email = req.body.email || '';
     user.profile.name = req.body.name || '';
-    user.profile.gender = req.body.gender || '';
-    user.profile.location = {
-      type: 'Point',
-      coordinates: [parseFloat(req.body.longitude) || 0, parseFloat(req.body.latitude) || 0]
-    };
-    user.profile.bloodGroup = req.body.bloodGroup || '';
-    user.profile.age = req.body.age || '';
+    // schema enum is capitalised; an unanswered question stays unset
+    user.profile.gender = normalizeGender(req.body.gender);
+    // only replace the saved location when the browser sent a real fix
+    const latitude = parseFloat(req.body.latitude);
+    const longitude = parseFloat(req.body.longitude);
+    if (Number.isFinite(latitude) && Number.isFinite(longitude)
+      && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
+      && !(latitude === 0 && longitude === 0)) {
+      user.profile.location = {
+        type: 'Point',
+        coordinates: [longitude, latitude]
+      };
+    }
+    user.profile.bloodGroup = req.body.bloodGroup || undefined;
+    user.profile.age = age === null ? undefined : age;
     user.profile.phone = req.body.phone || '';
     user.profile.website = req.body.website || '';
     // address
@@ -262,6 +366,7 @@ exports.postUpdatePassword = async (req, res, next) => {
  */
 exports.postDeleteAccount = async (req, res, next) => {
   try {
+    await Donation.deleteMany({ user: req.user.id });
     await User.deleteOne({ _id: req.user.id });
     req.logout((err) => {
       if (err) console.log('Error: Failed to logout.', err);
@@ -418,9 +523,9 @@ exports.getVerifyEmail = (req, res, next) => {
     const mailOptions = {
       to: req.user.email,
       from: process.env.SITE_CONTACT_EMAIL,
-      subject: 'Please verify your email address on Hackathon Starter',
-      text: `Thank you for registering with hackathon-starter.\n\n
-        This verify your email address please click on the following link, or paste this into your browser:\n\n
+      subject: 'Please verify your email address on Donato',
+      text: `Thank you for joining Donato.\n\n
+        To verify your email address please click on the following link, or paste this into your browser:\n\n
         http://${req.headers.host}/account/verify/${token}\n\n
         \n\n
         Thank you!`
@@ -484,7 +589,7 @@ exports.postReset = (req, res, next) => {
     const mailOptions = {
       to: user.email,
       from: process.env.SITE_CONTACT_EMAIL,
-      subject: 'Your Hackathon Starter password has been changed',
+      subject: 'Your Donato password has been changed',
       text: `Hello,\n\nThis is a confirmation that the password for your account ${user.email} has just been changed.\n`
     };
     const mailSettings = {
@@ -555,7 +660,7 @@ exports.postForgot = (req, res, next) => {
     const mailOptions = {
       to: user.email,
       from: process.env.SITE_CONTACT_EMAIL,
-      subject: 'Reset your password on Hackathon Starter',
+      subject: 'Reset your password on Donato',
       text: `You are receiving this email because you (or someone else) have requested the reset of the password for your account.\n\n
         Please click on the following link, or paste this into your browser to complete the process:\n\n
         http://${req.headers.host}/reset/${token}\n\n
@@ -586,7 +691,12 @@ exports.postForgot = (req, res, next) => {
  */
 exports.getUserInfo = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select('profile');
+    if (!validator.isMongoId(String(req.params.id))) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    // public fields only: phone numbers and street addresses stay private
+    const user = await User.findById(req.params.id)
+      .select('profile.name profile.bloodGroup profile.address.city profile.address.state');
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }

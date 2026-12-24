@@ -1,24 +1,30 @@
 const User = require('../models/User');
+const bloodTypes = require('../config/bloodTypes');
 
 /**
  * GET /donors
  * List all donors.
+ * ?match=compatible widens the search to every type the user can receive from.
  */
 exports.getDonors = async (req, res, next) => {
   try {
     // Get the authenticated user's blood group
     const userBloodGroup = req.user ? req.user.profile.bloodGroup : null;
     const userLocation = req.user ? req.user.profile.location : null;
+    const match = req.query.match === 'compatible' ? 'compatible' : 'exact';
+    const compatibleTypes = userBloodGroup ? bloodTypes.receivesFrom(userBloodGroup) : [];
 
     // Base query to find all donors
-    let query = {
+    const query = {
       'profile.bloodGroup': { $exists: true },
       _id: { $ne: req.user ? req.user._id : null } // Exclude current user
     };
 
     // If user is logged in and has blood group, prioritize matching blood groups
     if (userBloodGroup) {
-      query['profile.bloodGroup'] = userBloodGroup;
+      query['profile.bloodGroup'] = match === 'compatible'
+        ? { $in: compatibleTypes }
+        : userBloodGroup;
     }
 
     // Find donors
@@ -52,7 +58,9 @@ exports.getDonors = async (req, res, next) => {
 
     res.render('donors', {
       title: 'Donors',
-      donors: donorsWithDistance
+      donors: donorsWithDistance,
+      match,
+      compatibleTypes
     });
   } catch (err) {
     next(err);

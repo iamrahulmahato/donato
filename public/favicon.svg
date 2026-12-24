@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 72">
+  <!-- Bindu, simplified for 16-32px tabs: bigger eyes, no mouth -->
+  <path d="M32 3C36 13 59 30 59 46C59 60 47 69 32 69C17 69 5 60 5 46C5 30 28 13 32 3Z" fill="#DB3024" stroke="#191A2C" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M13.5 36C14.5 30.5 17.5 26.5 21.5 23" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="23" cy="48" rx="7" ry="8" fill="#fff"/>
+  <ellipse cx="41" cy="48" rx="7" ry="8" fill="#fff"/>
+  <circle cx="24.5" cy="49.5" r="3.9" fill="#191A2C"/>
+  <circle cx="42.5" cy="49.5" r="3.9" fill="#191A2C"/>
+</svg>

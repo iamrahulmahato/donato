@@ -1,3 +1,4 @@
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const compression = require('compression');
@@ -60,6 +61,7 @@ const donorController = require('./controllers/donorController');
  * API keys and Passport configuration.
  */
 const passportConfig = require('./config/passport');
+const bloodTypes = require('./config/bloodTypes');
 
 /**
  * Create Express server.
@@ -67,16 +69,24 @@ const passportConfig = require('./config/passport');
 const app = express();
 console.log('Run this app using "npm start" to include sass/scss/css builds.\n');
 
+// Blood type reference data for every view
+app.locals.bloodTypes = bloodTypes;
+
+// Static files are cached for a year, so asset URLs carry a version that changes with the build.
+app.locals.assetVersion = (() => {
+  try {
+    return ['public/css/main.css', 'public/js/main.js']
+      .map((file) => Math.floor(fs.statSync(path.join(__dirname, file)).mtimeMs).toString(36))
+      .join('');
+  } catch (err) {
+    return Date.now().toString(36);
+  }
+})();
+
 /**
- * Socket.io setup
+ * Socket.io setup (initialized below, after the session middleware it shares)
  */
 const server = createServer(app);
-
-// Initialize socket.io only in non-Vercel environment
-if (!process.env.VERCEL) {
-  const { initializeChat } = require('./chat');
-  initializeChat(server);
-}
 
 /**
  * Connect to MongoDB.
@@ -131,7 +141,7 @@ app.use(bodyParser.urlencoded({ extended: true }));
 
 // Apply rate limiting after body parsing but before session
 app.use(limiter);
-app.use(session({
+const sessionMiddleware = session({
   resave: false,
   saveUninitialized: false,
   secret: process.env.SESSION_SECRET,
@@ -148,10 +158,18 @@ app.use(session({
     ttl: 14 * 24 * 60 * 60, // 14 days
     touchAfter: 24 * 3600 // Only update session every 24 hours unless data changes
   })
-}));
+});
+app.use(sessionMiddleware);
 app.use(passport.initialize());
 app.use(passport.session());
 app.use(flash());
+
+// Initialize socket.io only in non-Vercel environment.
+// Sockets reuse the Express session, so the chat knows who is logged in.
+if (!process.env.VERCEL) {
+  const { initializeChat } = require('./chat');
+  initializeChat(server, sessionMiddleware);
+}
 
 // Make Flash Messages available to all views
 app.use((req, res, next) => {
@@ -231,11 +249,20 @@ app.get('/chat', passportConfig.isAuthenticated, (req, res) => {
 app.get('/login', userController.getLogin);
 app.post('/login', userController.postLogin);
 app.get('/logout', userController.logout);
+app.get('/forgot', userController.getForgot);
+app.post('/forgot', userController.postForgot);
+app.get('/reset/:token', userController.getReset);
+app.post('/reset/:token', userController.postReset);
 app.get('/signup', userController.getSignup);
 app.post('/signup', userController.postSignup);
 app.get('/account', passportConfig.isAuthenticated, userController.getAccount);
 app.post('/account/profile', passportConfig.isAuthenticated, userController.postUpdateProfile);
 app.post('/account/password', passportConfig.isAuthenticated, userController.postUpdatePassword);
+app.get('/account/verify', passportConfig.isAuthenticated, userController.getVerifyEmail);
+app.get('/account/verify/:token', passportConfig.isAuthenticated, userController.getVerifyEmailToken);
+app.post('/account/donations', passportConfig.isAuthenticated, userController.postDonation);
+app.post('/account/donations/:id/delete', passportConfig.isAuthenticated, userController.postDeleteDonation);
+app.post('/account/delete', passportConfig.isAuthenticated, userController.postDeleteAccount);
 app.get('/donors', donorController.getDonors);
 app.get('/about', (req, res) => {
   res.render('about', {
@@ -252,10 +279,21 @@ app.get('/api/user/:id', passportConfig.isAuthenticated, userController.getUserI
 /**
  * Error Handler.
  */
-app.use((req, res, next) => {
-  const err = new Error('Not Found');
-  err.status = 404;
-  res.status(404).send('Page Not Found');
+app.use((req, res) => {
+  res.status(404);
+  if (req.xhr || /^\/api\//.test(req.path)) {
+    return res.json({ error: 'Not Found' });
+  }
+  // Missing static files don't need a full page
+  if (/\.[a-z0-9]+$/i.test(req.path)) {
+    return res.type('txt').send('Not Found');
+  }
+  res.render('error', {
+    title: 'Page not found',
+    message: 'Page not found',
+    status: 404,
+    error: { status: 404 }
+  });
 });
 
 // Error handling middleware

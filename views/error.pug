@@ -1,19 +1,40 @@
 extends layout
 
+block vars
+  - var page = 'error'
+
 block content
-  .container.text-center.py-5
-    h1.display-1 Oops!
-    if error.status === 404
-      h2 Page Not Found
-      p The page you're looking for doesn't exist.
-    else
-      h2= message || 'Something went wrong'
-      if env && env.isProduction
-        p Our team has been notified. Please try again later.
-      else if error && error.stack
-        pre.bg-light.p-3.mt-3.rounded
-          code= error.stack
+  -
+    var code = Number(status || (error && error.status) || 500)
+    var notFound = code === 404
+    var digits = String(code).split('')
+
+  section.error-page
+    div
+      .error-code(aria-hidden='true')
+        each d, i in digits
+          if i === 1
+            span.error-code__zero
+              +bindu({ pose: 'lost' })
+          else
+            span= d
+      p.sr-only Error #{code}
+      if notFound
+        h1 This page wandered off.
+        p The link might be old, or the page moved. Bindu checked everywhere, twice.
       else
-        p Please try again later.
-    .mt-4
-      a.btn.btn-primary(href='/') Return Home
+        h1 Something clotted on our side.
+        if env && env.isProduction
+          p We have logged it and will look into it. Please try again in a moment.
+        else
+          p= message || 'Please try again in a moment.'
+      .hero__actions
+        a.dn-btn.dn-btn--red(href='/')
+          +icon('home')
+          span Go home
+        a.dn-btn(href='/donors')
+          span Find donors
+          +icon('arrow-right', 'icon--nudge')
+      if !notFound && error && error.stack && !(env && env.isProduction)
+        pre.error-stack
+          code= error.stack

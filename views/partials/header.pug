@@ -1,142 +1,85 @@
-//.navbar.navbar-light.fixed-top.navbar-expand-lg.bg-light
-//  .container
-//    a.navbar-brand(href='/')
-//      i.fas.fa-cube
-//      | Project name
-//    button.navbar-toggler(type='button', data-toggle='collapse', data-target='.navbar-collapse')
-//      span.sr-only Toggle navigation
-//      span.navbar-toggler-icon
-//    .collapse.navbar-collapse
-//      ul.nav.navbar-nav
-//        li.nav-item(class=(title === 'Home') ? 'active' : undefined)
-//          a.nav-link(href='/') Home
-//        li.nav-item(class=(title === 'API Examples') ? 'active' : undefined)
-//          a.nav-link(href='/api') API Examples
-//        li.nav-item(class=(title === 'Contact') ? 'active' : undefined)
-//          a.nav-link(href='/contact') Contact
-//      ul.nav.navbar-nav.ml-auto
-//        if !user
-//          li.nav-item(class=(title === 'Login') ? 'active' : undefined)
-//            a.nav-link(href='/login') Login
-//          li.nav-item(class=(title === 'Create Account') ? 'active' : undefined)
-//            a.nav-link(href='/signup') Create Account
-//        else
-//          li.dropdown(class=(title === 'Account Management') ? 'active' : undefined).nav-item
-//            a.dropdown-toggle.nav-link(href='#', data-toggle='dropdown')
-//              if user.profile.picture
-//                img(src=user.profile.picture)
-//              else
-//                img(src=user.gravatar(60))
-//              span= user.profile.name || user.email || user.id
-//              i.caret
-//            div.dropdown-menu
-//              a.dropdown-item(href='/account') My Account
-//              div.dropdown-divider
-//              a.dropdown-item(href='/logout') Logout
-//
-//
-//
+-
+  var nav = [
+    { href: '/', label: 'Home', deva: 'घर', titles: ['Home'] },
+    { href: '/donors', label: 'Find donors', deva: 'दाता', titles: ['Donors'] },
+    { href: '/chat', label: 'Chat', deva: 'बात', titles: ['Chat', 'Messages'], auth: true },
+    { href: '/about', label: 'About', deva: 'हम', titles: ['About Us'] }
+  ].filter(function (item) { return !item.auth || user; })
+  var myType = user && user.profile ? user.profile.bloodGroup : null
 
-nav.navbar.navbar-expand-lg.fixed-top.custom-navbar
-  .container
-    a.navbar-brand(href='/')
-      span.text-danger
-        i.fas.fa-heartbeat
-      |  Donato
-    button.navbar-toggler(type='button' data-toggle='collapse' data-target='.navbar-collapse')
-      span.navbar-toggler-icon
-    .collapse.navbar-collapse
-      ul.navbar-nav.mr-auto
-        li.nav-item(class=(title === 'Home') ? 'active' : undefined)
-          a.nav-link(href='/') Home
-        li.nav-item(class=(title === 'Donors') ? 'active' : undefined)
-          a.nav-link(href='/donors') Find Donors
-        if user
-          li.nav-item(class=(title === 'Chat') ? 'active' : undefined)
-            a.nav-link(href='/chat') Chat
-      ul.navbar-nav.ml-auto
-        if !user
-          li.nav-item(class=(title === 'Login') ? 'active' : undefined)
-            a.nav-link(href='/login') Login
-          li.nav-item(class=(title === 'Create Account') ? 'active' : undefined)
-            a.btn.btn-primary.ml-2(href='/signup') Sign Up
-        else
-          li.dropdown.nav-item.d-flex.align-items-center
-            a.dropdown-toggle.nav-link(href='#' data-toggle='dropdown')
-              if user.profile.picture
-                img.rounded-circle(src=user.profile.picture width='30' height='30')
-              else
-                img.rounded-circle(src=user.gravatar(30) width='30' height='30')
-              a.ml-2(href='/account' style='color:inherit;text-decoration:none;')= user.profile.name || user.email || user.id
-            .dropdown-menu.dropdown-menu-right
-              a.dropdown-item(href='/account') My Account
-              a.dropdown-item(href='/donations') My Donations
-              .dropdown-divider
-            a.nav-link.p-0.ml-2(href='/logout' title='Logout' style='color:#F46F6F; font-size:1.3rem;')
-              i.fas.fa-sign-out-alt
+header.site-header#siteHeader(data-header)
+  .site-header__bar
+    a.brand(href='/' aria-label='Donato home')
+      +logoMark()
+      span.brand__word DONATO
 
-style.
-  .custom-navbar {
-    background: rgba(255, 255, 255, 0.7) !important;
-    backdrop-filter: blur(12px);
-    box-shadow: 0 4px 24px rgba(0,0,0,0.08);
-    border-radius: 0 0 24px 24px;
-    padding: 0.5rem 2rem;
-    margin: 2.5rem auto 0 auto;
-    max-width: 1100px;
-    left: 0;
-    right: 0;
-    border: none;
-    z-index: 10;
-  }
-  .navbar-brand {
-    font-weight: bold;
-    font-size: 1.7rem;
-    letter-spacing: 1px;
-    color: #F46F6F !important;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .nav-link {
-    font-weight: 500;
-    color: #333 !important;
-    transition: color 0.3s;
-    border-radius: 18px;
-    padding: 0.5rem 1.2rem;
-  }
-  .nav-link.active, .nav-link:hover {
-    color: #F46F6F !important;
-    background: rgba(244, 111, 111, 0.08);
-  }
-  .btn-primary {
-    background-color: #F46F6F;
-    border: none;
-    border-radius: 20px;
-    font-weight: 600;
-    padding: 0.5rem 1.5rem;
-    box-shadow: 0 2px 8px rgba(244, 111, 111, 0.08);
-  }
-  .btn-primary:hover {
-    background-color: #d45f5f;
-  }
-  .dropdown-menu {
-    border-radius: 16px;
-    box-shadow: 0 4px 24px rgba(0,0,0,0.08);
-    border: none;
-    margin-top: 0.5rem;
-  }
-  .dropdown-item {
-    font-weight: 500;
-    color: #333;
-    border-radius: 12px;
-    transition: background 0.2s;
-  }
-  .dropdown-item:hover {
-    background: #F46F6F;
-    color: #fff !important;
-  }
-  .rounded-circle {
-    border: 2px solid #F46F6F22;
-  }
+    nav.site-nav(aria-label='Main')
+      ul.site-nav__list(data-nav)
+        each item in nav
+          - var active = item.titles.indexOf(title) !== -1
+          li
+            a.site-nav__link(href=item.href class=active ? 'is-active' : undefined aria-current=active ? 'page' : undefined)
+              span.deva(lang='hi')= item.deva
+              span= item.label
+        li.site-nav__indicator(aria-hidden='true' role='presentation')
 
+    .site-header__actions
+      if user
+        a.type-pill(href=myType ? '/donors' : '/account#profile' title=myType ? 'See donors for your blood type' : 'Add your blood group')
+          span.type-pill__label= myType ? 'Your type' : 'Add type'
+          span.type-badge(data-type=bloodTypes.slug(myType) || undefined class=myType ? undefined : 'type-badge--unknown')= myType ? bloodTypes.label(myType) : '?'
+        .account-menu(data-menu)
+          button.account-menu__btn(type='button' aria-expanded='false' aria-controls='accountMenu' data-menu-button)
+            +avatar(user, { img: user.profile.picture || user.gravatar(84, 'blank'), size: 42 })
+            span.account-menu__name= user.profile.name || user.email
+            +icon('chevron-down')
+          .account-menu__panel#accountMenu(data-menu-panel)
+            .account-menu__head
+              div
+                small Signed in as
+                strong= user.email
+              if myType
+                span.type-badge(data-type=bloodTypes.slug(myType))= bloodTypes.label(myType)
+            a.account-menu__item(href='/account')
+              +icon('user')
+              | My donor card
+            a.account-menu__item(href='/messages')
+              +icon('chat')
+              | Messages
+            a.account-menu__item(href='/account#donations')
+              +icon('drop')
+              | Donation log
+            a.account-menu__item.account-menu__item--danger(href='/logout')
+              +icon('logout')
+              | Log out
+      else
+        a.header-link(href='/login') Log in
+        a.dn-btn.dn-btn--red(href='/signup')
+          span Become a donor
+          +icon('arrow-right', 'icon--nudge')
+      button.menu-toggle(type='button' aria-expanded='false' aria-controls='mobileMenu' aria-label='Open menu' data-menu-toggle)
+        span
+        span
+
+.mobile-menu#mobileMenu(data-mobile-menu aria-hidden='true' inert)
+  nav(aria-label='Mobile')
+    ul.mobile-menu__list
+      each item, i in nav
+        li
+          a.mobile-menu__link(href=item.href style=`--i:${i}` class=item.titles.indexOf(title) !== -1 ? 'is-active' : undefined)
+            span.num= String(i + 1).padStart(2, '0')
+            span.word= item.label
+            span.deva(lang='hi')= item.deva
+  .mobile-menu__foot
+    if user
+      a.dn-btn.dn-btn--bone(href='/account')
+        +icon('user')
+        span My donor card
+      a.dn-btn.dn-btn--ink.dn-btn--on-ink(href='/logout')
+        +icon('logout')
+        span Log out
+    else
+      a.dn-btn.dn-btn--red(href='/signup')
+        span Become a donor
+        +icon('arrow-right')
+      a.dn-btn.dn-btn--bone(href='/login') Log in

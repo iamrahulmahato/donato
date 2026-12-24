@@ -2,6 +2,16 @@ const Chat = require('../models/Chat');
 const User = require('../models/User');
 const mongoose = require('mongoose');
 
+// Only what the chat UI shows; phone numbers and street addresses stay private.
+const publicProfile = (profile = {}) => ({
+  name: profile.name || '',
+  bloodGroup: profile.bloodGroup,
+  address: {
+    city: (profile.address && profile.address.city) || '',
+    state: (profile.address && profile.address.state) || ''
+  }
+});
+
 // Get private chat room
 exports.getPrivateChatRoom = async (req, res) => {
   try {
@@ -84,6 +94,10 @@ exports.getConversations = async (req, res) => {
         }
       },
       {
+        // $group does not keep order, so sort again: newest conversation first
+        $sort: { 'lastMessage.createdAt': -1 }
+      },
+      {
         $lookup: {
           from: "users",
           localField: "_id",
@@ -108,7 +122,7 @@ exports.getConversations = async (req, res) => {
         return {
           otherUser: {
             _id: conv.otherUser._id,
-            profile: conv.otherUser.profile
+            profile: publicProfile(conv.otherUser.profile)
           },
           lastMessage: {
             content: conv.lastMessage.message,

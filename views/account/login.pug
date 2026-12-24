@@ -1,47 +1,45 @@
 extends ../layout
 
+block vars
+  - var page = 'auth'
+
 block content
-  .pb-2.mt-2.mb-4.border-bottom
-    h3 Sign in
-  form(method='POST')
-    input(type='hidden', name='_csrf', value=_csrf)
-    .form-group.row.mb-3
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='email') Email
-      .col-md-7
-        input.form-control(type='email', name='email', id='email', placeholder='Email', autofocus, autocomplete='email', required)
-    .form-group.row.mb-3
-      label.col-md-3.col-form-label.font-weight-bold.text-right(for='password') Password
-      .col-md-7
-        input.form-control(type='password', name='password', id='password', placeholder='Password', autocomplete='current-password', required)
-    .form-group
-      .offset-md-3.col-md-7.pl-2
-        button.col-md-3.btn.btn-primary(type='submit')
-          i.far.fa-user.fa-sm.iconpadding
-          | Login
-        a.btn.btn-link(href='/forgot') Forgot your password?
-    .form-group
-      .offset-md-3.col-md-7.pl-2
-        //- hr
-    //- .form-group
-    //-   .offset-md-3.col-md-7.pl-2.d-grid.gap-2
-    //-     a.btn.btn-block.btn-google.btn-social(href='/auth/google')
-        //-   i.fab.fa-google.fa-xs
-        //-   | Sign in with Google
-        //- a.btn.btn-block.btn-facebook.btn-social(href='/auth/facebook')
-        //-   i.fab.fa-facebook-f.fa-sm
-        //-   | Sign in with Facebook
-        //- a.btn.btn-block.btn-twitter.btn-social(href='/auth/twitter')
-        //-   i.fab.fa-twitter.fa-sm
-        //-   | Sign in with Twitter
-        //- a.btn.btn-block.btn-linkedin.btn-social(href='/auth/linkedin')
-        //-   i.fab.fa-linkedin-in.fa-sm
-        //-   | Sign in with LinkedIn
-        //- a.btn.btn-block.btn-twitch.btn-social(href='/auth/twitch')
-        //-   i.fab.fa-twitch.fa-sm
-        //-   | Sign in with Twitch
-        //- a.btn.btn-block.btn-github.btn-social(href='/auth/github')
-        //-   i.fab.fa-github.fa-sm
-        //-   | Sign in with GitHub
-        //- a.btn.btn-block.btn-snapchat.btn-social(href='/auth/snapchat')
-        //-   i.fab.fa-snapchat-ghost.fa-sm
-        //-   | Sign in with Snapchat
+  section.auth
+    .auth__side
+      .auth__card
+        .auth__peek(aria-hidden='true')
+          +bindu({ pose: 'still' })
+        .card-paper(data-reveal='scale')
+          h1 Welcome back.
+          p.muted Log in to see donors who match your blood type and pick up your chats.
+          form(method='POST')
+            input(type='hidden', name='_csrf', value=_csrf)
+            .field
+              label.field__label(for='email') Email
+              input.input(type='email', name='email', id='email', placeholder='you@example.com', autofocus, autocomplete='email', required)
+            .field
+              label.field__label(for='password')
+                | Password
+                a(href='/forgot') Forgot it?
+              .input-wrap
+                input.input(type='password', name='password', id='password', placeholder='Your password', autocomplete='current-password', required)
+                button.pw-toggle(type='button' aria-controls='password' aria-pressed='false' aria-label='Show password' data-pw-toggle)
+                  +icon('eye', 'icon-show')
+                  +icon('eye-off', 'icon-hide')
+            button.dn-btn.dn-btn--red.dn-btn--lg.dn-btn--block(type='submit')
+              span Log in
+              +icon('arrow-right', 'icon--nudge')
+          .auth__alt
+            span New to Donato?
+            a.link-arrow(href='/signup')
+              | Create an account
+              +icon('arrow-right')
+
+    .auth__art(style='--art: var(--frost)' aria-hidden='true')
+      .auth__art-word HELLO
+      .auth__bubble.bubble(data-auth-bubble data-default='Hi again! I will not peek.' data-cover='Not looking!' data-peek='Okay, one tiny peek.') Hi again! I will not peek.
+      +bindu({ pose: 'wave', attrs: { 'data-auth-mascot': '' } })
+      .auth__stickers
+        span.sticker.sticker--plasma(style='left: 9%; bottom: 12%; --rot: -8deg') O+ · A− · B+ · AB+
+        span.sticker.sticker--red(style='right: 9%; top: 15%; --rot: 7deg') 1 BAG · 3 LIVES
+        span.sticker(style='right: 12%; bottom: 20%; --rot: -4deg') NEAREST FIRST
