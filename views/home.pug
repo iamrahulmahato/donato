@@ -98,28 +98,6 @@ block content
         span.deva(lang='hi') बिंदु
       small ONE DROP / TWO ARMS / ZERO NEEDLE FEAR
 
-  //- ---------------------------------------------------------------- tapes
-  .tapes(aria-hidden='true')
-    .tape.tape--red(data-marquee)
-      .tape__track
-        each g in [0, 1]
-          .tape__group
-            each t in types
-              span.tape__item= t.label
-              +star()
-    .tape.tape--ink.tape--reverse(data-marquee)
-      .tape__track(style='--dur:52s')
-        each g in [0, 1]
-          .tape__group
-            span.tape__item.deva(lang='hi') रक्तदान महादान
-            +star()
-            span.tape__item ONE BAG, UP TO THREE LIVES
-            +star()
-            span.tape__item.outline-text NEAREST FIRST
-            +star()
-            span.tape__item.deva(lang='hi') हर बूँद क़ीमती
-            +star()
-
   //- ---------------------------------------------------------------- steps
   section.section.steps(aria-labelledby='steps-title')
     .wrap

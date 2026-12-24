@@ -55,7 +55,8 @@ html.intro-on .intro {
 
 .hero {
   position: relative;
-  min-height: max(100svh, 720px);
+  // exactly one screen: the word, Bindu and both cards scale with the window height (see below)
+  min-height: max(100svh, 540px);
   background: var(--haze);
   border-bottom: 2px solid var(--ink);
   overflow: hidden;
@@ -88,7 +89,7 @@ html.intro-on .intro {
   display: flex;
   justify-content: center;
   margin: 0;
-  font-size: clamp(92px, 16vw, 300px);
+  font-size: clamp(88px, min(16vw, 30svh), 300px);
   line-height: .8;
   letter-spacing: -.02em;
   color: var(--ink);
@@ -131,7 +132,7 @@ html.intro-on .intro {
   z-index: 3;
   left: 50%;
   bottom: -1.5vh;
-  width: clamp(240px, min(33vw, 62vh), 520px);
+  width: clamp(200px, min(33vw, 52svh), 520px);
   padding: 0;
   border: 0;
   background: none;
@@ -331,18 +332,22 @@ html.js:not(.motion-ready) .hero .hero__word .char { animation: dn-force-show .0
     font-size: 17.4vw;
   }
 
+  // Bindu's stage shrinks on short phones so the hero still fits in one screen
+  // (about 510px of the screen goes to the header, chips, word, card and padding).
+  .hero { --stage-h: clamp(200px, min(96vw, calc(100svh - 510px)), 520px); }
+
   .hero__stage {
     position: relative;
     order: 3;
-    height: min(96vw, 520px);
+    height: var(--stage-h);
     margin-top: -12vw;
   }
 
-  .hero__disc-fallback { bottom: 6%; width: 74vw; }
+  .hero__disc-fallback { bottom: 6%; width: min(74vw, calc(var(--stage-h) * .9)); }
 
   .hero__mascot {
     bottom: 0;
-    width: min(64vw, 340px);
+    width: min(64vw, 340px, calc(var(--stage-h) * .78));
   }
 
   // pinned to Bindu's side rather than the screen edge, so it stays near him on tablets
@@ -365,18 +370,27 @@ html.js:not(.motion-ready) .hero .hero__word .char { animation: dn-force-show .0
   .hero__stage .hero__disc { pointer-events: none; }
 }
 
-// ---- tapes ------------------------------------------------------------------------
+// Shorter laptop screens keep the whole hero in the window.
+// Under ~860px tall the stacked chips would reach the big word, so they sit in one row.
+@media (min-width: #{$bp-md + 1}) and (max-height: 859px) {
+  .hero__vitals { display: flex; flex-wrap: wrap; gap: 6px; max-width: 46vw; }
+}
 
-.tapes {
-  position: relative;
-  z-index: 3;
-  margin-top: -30px;
-  padding: 0 0 30px;
-  overflow: hidden;
-  pointer-events: none;
+// Under 700px the card drops its paragraph so it stays clear of the word above it.
+@media (min-width: #{$bp-md + 1}) and (max-height: 699px) {
+  .hero__callout {
+    p { display: none; }
+    h1 { margin-bottom: 18px; }
+  }
+}
 
-  .tape--red { --rot: -2.4deg; z-index: 2; }
-  .tape--ink { --rot: 1.7deg; margin-top: -22px; }
+// Small phones (SE-size): same trade, and Bindu gets the room the paragraph gave back.
+@media (max-width: $bp-md) and (max-height: 719px) {
+  .hero { --stage-h: clamp(180px, calc(100svh - 420px), 520px); }
+  .hero__callout {
+    p { display: none; }
+    h1 { margin-bottom: 16px; }
+  }
 }
 
 // ---- steps ------------------------------------------------------------------------

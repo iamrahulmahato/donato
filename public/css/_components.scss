@@ -686,57 +686,6 @@ input[type='date'].input { min-height: 54px; }
   &.is-online .avatar__dot { background: #22A660; }
 }
 
-// ---- marquee tapes ------------------------------------------------------------------
-
-.tape {
-  --rot: -2deg;
-  position: relative;
-  width: 112%;
-  margin-left: -6%;
-  overflow: hidden;
-  background: var(--ink);
-  color: var(--bone);
-  border-block: 2px solid var(--ink);
-  padding: 16px 0 14px;
-  transform: rotate(var(--rot));
-
-  &--red { background: var(--heme); color: #fff; }
-  &--plasma { background: var(--plasma); color: var(--ink); }
-}
-
-.tape__track {
-  display: flex;
-  width: max-content;
-  animation: dn-marquee var(--dur, 40s) linear infinite;
-  will-change: transform;
-  .tape--reverse & { animation-direction: reverse; }
-}
-
-.tape__group {
-  display: flex;
-  align-items: center;
-  gap: 30px;
-  padding-right: 30px;
-}
-
-.tape__item {
-  font-family: var(--f-display);
-  font-size: clamp(22px, 2.7vw, 40px);
-  line-height: 1;
-  white-space: nowrap;
-  &.deva { font-family: var(--f-deva); font-weight: 800; font-size: clamp(24px, 2.9vw, 44px); line-height: 1.1; }
-  &.outline-text { -webkit-text-stroke-width: 1.5px; }
-}
-
-.tape__star {
-  width: clamp(20px, 2.2vw, 30px);
-  height: clamp(20px, 2.2vw, 30px);
-  flex: none;
-  color: var(--plasma);
-  .tape--plasma & { color: var(--heme); }
-  .tape--red & { color: var(--ink); }
-}
-
 // ---- mascot: Bindu --------------------------------------------------------------------
 
 .bindu {
@@ -940,7 +889,7 @@ input[type='date'].input { min-height: 54px; }
 // ---- keyframes ----------------------------------------------------------------------------
 
 @keyframes dn-spin { to { transform: rotate(360deg); } }
-@keyframes dn-marquee { to { transform: translate3d(-50%, 0, 0); } }
+
 @keyframes dn-ping { 75%, 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes dn-timer { to { transform: scaleX(0); } }
 @keyframes dn-float { 50% { transform: translateY(-10px) rotate(var(--rot, 0deg)); } }

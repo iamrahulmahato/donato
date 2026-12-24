@@ -428,45 +428,6 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Marquee tapes speed up with scroll velocity
-  // ---------------------------------------------------------------------------
-  function initMarquees() {
-    const tapes = $$('[data-marquee]');
-    if (!tapes.length || isReduced() || !('IntersectionObserver' in window)) return;
-    let visible = false;
-    let running = false;
-    let lastY = window.scrollY;
-    let boost = 0;
-    const anims = () => tapes
-      .map((tape) => $('.tape__track', tape))
-      .map((track) => (track.getAnimations ? track.getAnimations()[0] : null))
-      .filter(Boolean);
-    let list = [];
-    const step = (t, dt) => {
-      const y = window.scrollY;
-      const velocity = Math.abs(y - lastY) / Math.max(dt, 0.001);
-      lastY = y;
-      boost = lerp(boost, clamp(velocity / 700, 0, 5), 0.1);
-      if (!list.length) list = anims();
-      list.forEach((a) => { a.playbackRate = 1 + boost; });
-      if (!visible && boost < 0.01) {
-        running = false;
-        return false;
-      }
-      return true;
-    };
-    const io = new IntersectionObserver((entries) => {
-      visible = entries.some((e) => e.isIntersecting);
-      if (visible && !running) {
-        running = true;
-        lastY = window.scrollY;
-        addTick(step);
-      }
-    });
-    tapes.forEach((tape) => io.observe(tape));
-  }
-
-  // ---------------------------------------------------------------------------
   // Bindu: eyes follow the pointer, pokes make him jump and throw hearts
   // ---------------------------------------------------------------------------
   function hop(svg, height = 54) {
@@ -1103,7 +1064,6 @@
     initHero,
     initDisc,
     initMascots,
-    initMarquees,
     initRail,
     initSimpleScenes,
     initScenes,

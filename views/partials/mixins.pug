@@ -112,8 +112,3 @@ mixin avatar(person, opts)
         img(src=opts.img alt='' width=opts.size || 46 height=opts.size || 46 loading='lazy')
     if opts.dot
       span.avatar__dot
-
-//- tiny 7-point star used as a separator
-mixin star(cls)
-  svg.tape__star(class=cls aria-hidden='true' focusable='false')
-    use(href='#i-star7')
